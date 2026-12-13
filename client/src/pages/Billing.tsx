@@ -33,7 +33,7 @@ function money(n: number) { return '$' + Math.round(n).toLocaleString('en-US') }
 function num(n: number) { return n.toLocaleString('en-US') }
 
 const statRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }
-const statNote: CSSProperties = { fontSize: 14.5, color: '#6B6B6B' }
+const statNote: CSSProperties = { fontSize: 14.5, color: 'var(--n-6b)' }
 const statBody: CSSProperties = { marginTop: 'auto', paddingTop: 18 }
 
 function Trend({ sw, d }: { sw: string; d: string }) {
@@ -141,7 +141,7 @@ export default function Billing() {
     <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Billing</h1></div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-2.5-1.6-2 1.6-1.5-1.2-1.5 1.2-2-1.6L6 20.5z" /><path d="M9 8.5h6M9 12h6" /></svg>Import $0.21/kWh · Export $0.07/kWh</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: 'var(--n-ff)', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-2.5-1.6-2 1.6-1.5-1.2-1.5 1.2-2-1.6L6 20.5z" /><path d="M9 8.5h6M9 12h6" /></svg>Import $0.21/kWh · Export $0.07/kWh</span>
       </div>
 
       <div className="hrow">
@@ -222,10 +222,10 @@ export default function Billing() {
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', marginTop: 14, paddingLeft: 64 }}>
-            <span className="lg"><span className="sw" style={{ background: '#E6E6E6' }}></span>Grid power avoided</span>
-            <span className="lg"><span className="sw" style={{ background: '#F0F0F0', boxShadow: 'inset 0 0 0 1px #E2E2E2' }}></span>Export credit</span>
-            <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px #E2E2E2' }}></span>Forecast</span>
-            <span className="lg"><span className="sw" style={{ background: '#0A0A0A' }}></span>Selected month</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-e6)' }}></span>Grid power avoided</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-f0)', boxShadow: 'inset 0 0 0 1px var(--n-e2)' }}></span>Export credit</span>
+            <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px var(--n-e2)' }}></span>Forecast</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-0a)' }}></span>Selected month</span>
           </div>
           <div className="fs" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginTop: 18 }}>
             {facts.map((f) => <div className="fc" key={f.l}><div className="fl">{f.l}</div><div key={month} className={picked ? 'fv hx-flash' : 'fv'}>{f.v}</div></div>)}
@@ -238,19 +238,19 @@ export default function Billing() {
           <div className="cs">Lifetime savings against what the system cost</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
             <span className="big"><CountUp value={108} /><span className="unit">%</span></span>
-            <span style={{ fontSize: 14.5, color: '#4D4D4D', lineHeight: 1.4 }}>of the system cost<br />recovered</span>
+            <span style={{ fontSize: 14.5, color: 'var(--n-4d)', lineHeight: 1.4 }}>of the system cost<br />recovered</span>
           </div>
           <div style={{ marginTop: 22 }}>
             <div className="sbar" role="img" aria-label="$168,000 cost recovered, plus $12,882 ahead">
-              <span className="sseg hx-grow-x" style={{ flex: '168 1 0', background: '#0A0A0A', '--k': 0 } as CSSProperties}></span>
+              <span className="sseg hx-grow-x" style={{ flex: '168 1 0', background: 'var(--n-0a)', '--k': 0 } as CSSProperties}></span>
               <span className="sseg hx-grow-x" style={{ flex: '12.9 1 0', background: '#1FE88A', '--k': 9 } as CSSProperties}></span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#6B6B6B', marginTop: 8 }}><span>Mar 2022</span><span>Paid back Aug 2026</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: 'var(--n-6b)', marginTop: 8 }}><span>Mar 2022</span><span>Paid back Aug 2026</span></div>
           </div>
           <div className="flist" style={{ marginTop: 14 }}>
             <div className="frow"><span>System cost</span><span>$168,000</span></div>
             <div className="frow"><span>Saved so far</span><span>$180,882</span></div>
-            <div className="frow"><span>Ahead by</span><span style={{ color: '#15803D' }}>$12,882</span></div>
+            <div className="frow"><span>Ahead by</span><span style={{ color: 'var(--green-ink)' }}>$12,882</span></div>
             <div className="frow"><span>Next 12 months</span><span>about $38,900</span></div>
           </div>
           <p className="why" style={{ marginTop: 'auto', paddingTop: 14 }}><b>Why:</b> paid back in 4 years 5 months. Cleaning S-07 and S-08 adds about $5.50 a day.</p>
@@ -269,7 +269,7 @@ export default function Billing() {
           <Seg label="Statement status" value={filter} onChange={setFilter} options={FILTERS} />
           <div style={{ flex: 1 }} />
           <label className="srch" style={{ width: 320, maxWidth: '100%' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C5C5C" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ stroke: 'var(--n-5c)' }} strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
             <input type="search" placeholder="Find a period, e.g. Oct" aria-label="Find a statement period" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
@@ -296,11 +296,11 @@ export default function Billing() {
                 const working = pending && busy === name
                 return (
                   <tr key={r[0]}>
-                    <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>{r[0]}</div><div className="sub2">{r[1]}</div></th>
+                    <th scope="row"><div style={{ fontWeight: 500, color: 'var(--n-0a)', fontSize: 15 }}>{r[0]}</div><div className="sub2">{r[1]}</div></th>
                     <td>{num(r[2])} kWh</td>
                     <td>{money(r[3])}</td>
                     <td>{num(r[4])} kWh</td>
-                    <td style={{ color: '#15803D' }}>−{money(r[5])}</td>
+                    <td style={{ color: 'var(--green-ink)' }}>−{money(r[5])}</td>
                     <td style={{ fontWeight: 500 }}>{money(x.net)}</td>
                     <td><span className={x.open ? 'chip cgy' : 'chip cg'}>{x.open ? 'Open · closes 31 Dec' : r[6]}</span></td>
                     <td style={{ textAlign: 'right', paddingRight: 0 }}>

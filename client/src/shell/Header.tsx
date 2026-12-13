@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, MonitorSmartphone, Receipt, Search, Settings2, UserRound, Users } from 'lucide-react'
+import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, Monitor, MonitorSmartphone, Moon, Receipt, Search, Settings2, Sun, UserRound, Users } from 'lucide-react'
 import { ORG, SITES } from '../data/org'
 import { ago, useAuth, useMe } from '../state/auth'
 import { useLive } from '../state/live'
@@ -11,6 +11,7 @@ import Seg from '../ui/Seg'
 import Tip from '../ui/Tip'
 import { Empty } from '../ui/Layout'
 import { useTicker } from '../ui/hooks'
+import { useTheme, type ThemePref } from '../state/theme'
 
 const KIND_ICON: Record<NoticeKind, typeof Bell> = { alert: AlertTriangle, billing: Receipt, system: Cpu, team: Users }
 
@@ -57,9 +58,9 @@ function SiteSwitcher() {
               <span className="hx-site-dot" style={{ width: 26, height: 26 }}><i className={s.status} /></span>
               <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal' }}>
                 <span style={{ display: 'block' }}>{s.name}</span>
-                <span style={{ display: 'block', fontSize: 13, color: '#6B6B6B' }}>{s.code} · {s.status === 'live' ? s.capacity : s.status === 'commissioning' ? 'Commissioning' : 'Planned'}</span>
+                <span style={{ display: 'block', fontSize: 13, color: 'var(--n-6b)' }}>{s.code} · {s.status === 'live' ? s.capacity : s.status === 'commissioning' ? 'Commissioning' : 'Planned'}</span>
               </span>
-              {s.id === siteId && <Check size={16} style={{ marginTop: 4, color: '#0A0A0A' }} />}
+              {s.id === siteId && <Check size={16} style={{ marginTop: 4, color: 'var(--n-0a)' }} />}
             </button>
           ))}
         </>
@@ -147,7 +148,7 @@ function Notifications() {
           )}
           <div className="hx-ntf-foot">
             <Link to="/settings#alerts" viewTransition onClick={close} className="hx-mi" style={{ width: 'auto', minHeight: 36 }}><Settings2 size={15} />Alert rules</Link>
-            <span style={{ fontSize: 12.5, color: '#9A9A9A', paddingRight: 10 }}>Emails go to 3 people</span>
+            <span style={{ fontSize: 12.5, color: 'var(--n-9a)', paddingRight: 10 }}>Emails go to 3 people</span>
           </div>
         </div>
       )}
@@ -155,7 +156,27 @@ function Notifications() {
   )
 }
 
+function ThemeSwitch() {
+  const { theme, toggle } = useTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <Tip content={`Switch to ${next} theme`} side="bottom">
+      <button type="button" className="circ hx-theme-btn" style={{ border: 0, cursor: 'pointer' }} aria-label={`Switch to ${next} theme`} onClick={toggle}>
+        <Sun size={19} strokeWidth={1.7} className={theme === 'light' ? 'on' : ''} aria-hidden="true" />
+        <Moon size={18} strokeWidth={1.7} className={theme === 'dark' ? 'on' : ''} aria-hidden="true" />
+      </button>
+    </Tip>
+  )
+}
+
+const THEME_OPTS: { value: ThemePref; label: ReactNode; aria: string }[] = [
+  { value: 'light', label: <Sun size={15} />, aria: 'Light theme' },
+  { value: 'dark', label: <Moon size={15} />, aria: 'Dark theme' },
+  { value: 'system', label: <Monitor size={15} />, aria: 'Match system theme' },
+]
+
 function Account() {
+  const { pref, setPref } = useTheme()
   const navigate = useNavigate()
   const { setPaletteOpen } = useApp()
   const { signOut, since } = useAuth()
@@ -172,14 +193,19 @@ function Account() {
         <>
           <div style={{ padding: '12px 12px 10px' }}>
             <div style={{ fontSize: 16 }}>{ME.name}</div>
-            <div style={{ fontSize: 13.5, color: '#6B6B6B' }}>{ME.title} · {ORG.name}</div>
-            <div style={{ fontSize: 13, color: '#9A9A9A', marginTop: 2 }}>{ME.email}</div>
-            {since && <div style={{ fontSize: 12.5, color: '#9A9A9A', marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span className="ldot" style={{ width: 6, height: 6 }} />{ME.access} · signed in {ago(since)} on this device</div>}
+            <div style={{ fontSize: 13.5, color: 'var(--n-6b)' }}>{ME.title} · {ORG.name}</div>
+            <div style={{ fontSize: 13, color: 'var(--n-9a)', marginTop: 2 }}>{ME.email}</div>
+            {since && <div style={{ fontSize: 12.5, color: 'var(--n-9a)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span className="ldot" style={{ width: 6, height: 6 }} />{ME.access} · signed in {ago(since)} on this device</div>}
           </div>
           <div className="hx-sep" />
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); navigate('/settings#team', { viewTransition: true }) }}><UserRound size={16} />Profile and team</button>
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); setPaletteOpen(true) }}><Search size={16} />Command menu<span className="hx-kbd">⌘K</span></button>
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); window.dispatchEvent(new Event('hx:shortcuts')) }}><Keyboard size={16} />Keyboard shortcuts<span className="hx-kbd">?</span></button>
+          <div className="hx-sep" />
+          <div className="hx-theme-row">
+            <span>Theme</span>
+            <Seg role="radiogroup" label="Theme" value={pref} onChange={setPref} options={THEME_OPTS} className="hx-theme-seg" />
+          </div>
           <div className="hx-sep" />
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); out(false) }}><LogOut size={16} />Sign out</button>
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); out(true) }}><MonitorSmartphone size={16} />Sign out of all devices</button>
@@ -211,6 +237,7 @@ export default function Header() {
             <span className="hx-kbd-hint">⌘K</span>
           </button>
         </Tip>
+        <ThemeSwitch />
         <Notifications />
         <Account />
       </div>

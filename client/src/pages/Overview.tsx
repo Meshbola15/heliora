@@ -281,10 +281,10 @@ export default function Overview() {
     if (s.bad) { status = isB ? 'Cleaning ' + CLEANING_DAY : 'Soiling likely'; stCls = isB ? 'chip cg' : 'chip cp' }
     return {
       id: s.id, where: s.roof + ' · ' + s.inv, now: s.now.toFixed(1), today: s.today.toFixed(1), temp: s.temp,
-      w: (s.now / 10 * 100).toFixed(0) + '%', barColor: s.bad ? '#E5484D' : '#BDBDBD',
+      w: (s.now / 10 * 100).toFixed(0) + '%', barColor: s.bad ? '#E5484D' : 'var(--n-bd)',
       vs: signed(pct) + '%', vsTip: s.now.toFixed(1) + ' kW against ' + expNow.toFixed(1) + ' kW expected at ' + Math.round(L.irradiance) + ' W/m²',
       bad: !!s.bad, ok: !s.bad,
-      cleaned: s.days + ' days ago', cleanColor: s.days > 60 ? '#C62533' : '#0A0A0A',
+      cleaned: s.days + ' days ago', cleanColor: s.days > 60 ? 'var(--red-ink)' : 'var(--n-0a)',
       status, stCls,
       canBook: !!s.bad && !isB, isBooked: !!s.bad && isB, busy: busy.includes(s.id),
     }
@@ -295,7 +295,7 @@ export default function Overview() {
     const on = sort?.key === key
     return (
       <button type="button" className="lnk" onClick={() => sortBy(key)} aria-label={'Sort by ' + label}
-        style={{ padding: 0, textDecoration: 'none', color: on ? '#0A0A0A' : '#6B6B6B', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        style={{ padding: 0, textDecoration: 'none', color: on ? 'var(--n-0a)' : 'var(--n-6b)', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         {label}{on && sort && (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
       </button>
     )
@@ -327,8 +327,8 @@ export default function Overview() {
   const reportLabel = reportPending ? 'Generating…' : (report ? 'Report ready' : 'Day report')
   const empty = rows.length === 0
 
-  const dotStyle = (left: string, top: string, color: string): CSSProperties => ({ position: 'absolute', left, top, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: '#FFFFFF', border: '2px solid ' + color })
-  const maxLabel: CSSProperties = { position: 'absolute', right: 4, top: 2, fontSize: 13, color: '#6B6B6B' }
+  const dotStyle = (left: string, top: string, color: string): CSSProperties => ({ position: 'absolute', left, top, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: 'var(--n-ff)', border: '2px solid ' + color })
+  const maxLabel: CSSProperties = { position: 'absolute', right: 4, top: 2, fontSize: 13, color: 'var(--n-6b)' }
   const kStyle = (k: number) => ({ '--k': k }) as CSSProperties
   const flash = (key: string | number, children: ReactNode) => <span key={key} className="hx-flash">{children}</span>
   const trendSvg = (
@@ -340,12 +340,12 @@ export default function Overview() {
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 14 }}>
         <div>
-          <div style={{ fontSize: 15.5, color: '#4D4D4D' }}>Saturday, 12 December 2026</div>
+          <div style={{ fontSize: 15.5, color: 'var(--n-4d)' }}>Saturday, 12 December 2026</div>
           <h1 style={{ margin: '8px 0 0', fontSize: 40, fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>Good afternoon, {me.name.split(' ')[0]}</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a className="circ" href="#strings" aria-label="Search strings" onClick={(e) => { e.preventDefault(); goStrings(true) }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg></a>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>Westgate Depot · 120 kWp</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: 'var(--n-ff)', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>Westgate Depot · 120 kWp</span>
         </div>
       </div>
 
@@ -362,7 +362,7 @@ export default function Overview() {
           </div>
           <div style={{ marginTop: 16 }}>
             {needsCleaning && (
-              <a className="dchip" href="#strings" style={{ color: '#2B2B2B' }} onClick={(e) => { e.preventDefault(); setTab('att'); goStrings() }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 6v7.5M12 18v.2" /></svg></span>S-07 and S-08 are 20–24% below expected · likely soiling<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+              <a className="dchip" href="#strings" style={{ color: 'var(--n-2b)' }} onClick={(e) => { e.preventDefault(); setTab('att'); goStrings() }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 6v7.5M12 18v.2" /></svg></span>S-07 and S-08 are 20–24% below expected · likely soiling<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
             )}
             {allBooked && (
               <span className="dchip"><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>Cleaning booked for S-07 and S-08 · Monday 14 Dec</span>
@@ -400,17 +400,17 @@ export default function Overview() {
           {!ready ? sk : <>
           <div style={{ position: 'relative', height: 128, margin: '14px -4px 0' }}>
             <svg viewBox="0 0 300 120" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-              <path d="M0 116 H300" stroke="#F0F0F0" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              <path d="M0 116 H300" style={{ stroke: 'var(--n-f0)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <path d="M0.0 116.0 C3.6 115.9 14.3 116.1 21.4 115.7 C28.6 115.3 35.7 114.8 42.9 113.5 C50.0 112.2 57.1 110.5 64.3 108.0 C71.4 105.6 78.6 102.1 85.7 98.9 C92.9 95.8 100.0 92.5 107.1 89.3 C114.3 86.1 121.4 83.8 128.6 79.7 C135.7 75.7 140.5 69.2 150.0 65.2 C159.5 61.2 179.8 57.3 185.7 55.7" fill="none" stroke="#16A34A" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} className="ov-draw" />
-              <path d="M185.7 55.7 C186.9 54.9 188.1 53.9 192.9 50.9 C197.6 48.0 207.1 41.8 214.3 38.0 C221.4 34.2 228.6 30.8 235.7 28.1 C242.9 25.3 250.0 23.3 257.1 21.8 C264.3 20.3 271.4 19.6 278.6 19.1 C285.7 18.6 296.4 18.8 300.0 18.8" fill="none" stroke="#A3A3A3" strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
-              <path d="M185.7 0 V116" stroke="#C9C9C9" strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+              <path d="M185.7 55.7 C186.9 54.9 188.1 53.9 192.9 50.9 C197.6 48.0 207.1 41.8 214.3 38.0 C221.4 34.2 228.6 30.8 235.7 28.1 C242.9 25.3 250.0 23.3 257.1 21.8 C264.3 20.3 271.4 19.6 278.6 19.1 C285.7 18.6 296.4 18.8 300.0 18.8" fill="none" style={{ stroke: 'var(--n-a3)' }} strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
+              <path d="M185.7 0 V116" style={{ stroke: 'var(--n-c9)' }} strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
             </svg>
             <span className="hx-pop-in" style={{ ...dotStyle('61.9%', '46.4%', '#16A34A'), ...kStyle(40) }} />
             <span style={maxLabel}>587 kWh expected</span>
           </div>
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
             <span className="big"><CountUp value={L.today.solar} /><span className="unit">kWh</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="ddn">{trendSvg}</span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 638 kWh forecast</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="ddn">{trendSvg}</span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 638 kWh forecast</span></div>
           </div>
           </>}
         </section>
@@ -421,17 +421,17 @@ export default function Overview() {
           {!ready ? sk : <>
           <div style={{ position: 'relative', height: 128, margin: '14px -4px 0' }}>
             <svg viewBox="0 0 300 120" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-              <path d="M0 116 H300" stroke="#F0F0F0" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              <path d="M0 116 H300" style={{ stroke: 'var(--n-f0)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <path d="M0.0 116.0 C2.1 115.9 8.3 116.4 12.5 115.2 C16.7 113.6 20.8 109.2 25.0 106.2 C29.2 103.2 33.3 100.2 37.5 97.2 C41.7 94.3 45.8 91.3 50.0 88.3 C54.2 85.3 58.3 82.3 62.5 79.3 C66.7 76.3 70.8 73.5 75.0 70.3 C79.2 67.2 83.3 63.6 87.5 60.6 C91.7 57.5 95.8 54.2 100.0 52.0 C104.2 49.8 106.0 47.6 112.5 47.5 C124.3 47.5 161.1 47.5 170.8 47.5" fill="none" stroke="#E5484D" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} className="ov-draw" />
-              <path d="M170.8 47.5 C181.9 47.5 224.3 47.5 237.5 47.5 C241.7 47.5 245.8 47.5 250.0 47.5 C254.2 47.2 258.3 47.6 262.5 45.5 C266.7 43.4 270.8 38.3 275.0 34.9 C279.2 31.5 283.3 28.2 287.5 25.1 C291.7 22.0 297.9 17.6 300.0 16.1" fill="none" stroke="#A3A3A3" strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
-              <path d="M170.8 0 V116" stroke="#C9C9C9" strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+              <path d="M170.8 47.5 C181.9 47.5 224.3 47.5 237.5 47.5 C241.7 47.5 245.8 47.5 250.0 47.5 C254.2 47.2 258.3 47.6 262.5 45.5 C266.7 43.4 270.8 38.3 275.0 34.9 C279.2 31.5 283.3 28.2 287.5 25.1 C291.7 22.0 297.9 17.6 300.0 16.1" fill="none" style={{ stroke: 'var(--n-a3)' }} strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
+              <path d="M170.8 0 V116" style={{ stroke: 'var(--n-c9)' }} strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
             </svg>
             <span className="hx-pop-in" style={{ ...dotStyle('56.9%', '39.6%', '#E5484D'), ...kStyle(40) }} />
             <span style={maxLabel}>245 kWh by midnight</span>
           </div>
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
             <span className="big"><CountUp value={L.today.import} /><span className="unit">kWh</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="dup">{trendSvg}</span><span className="pct">−12%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 191 kWh last Saturday</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="dup">{trendSvg}</span><span className="pct">−12%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 191 kWh last Saturday</span></div>
           </div>
           </>}
         </section>
@@ -444,9 +444,9 @@ export default function Overview() {
             <div className="cs">Solar output in 15-minute bars. Pick an hour to see where its energy went.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', paddingTop: 4 }}>
-            <span className="lg"><span style={{ width: 8, height: 16, borderRadius: 4, background: '#E5E5E5' }} />Produced</span>
-            <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 8, height: 6, borderRadius: 3, background: '#BDBDBD' }} /><span style={{ width: 8, height: 6, borderRadius: 3, background: '#BDBDBD' }} /></span>Forecast</span>
-            <span className="lg"><span style={{ width: 8, height: 16, borderRadius: 4, background: '#0A0A0A' }} />Selected hour</span>
+            <span className="lg"><span style={{ width: 8, height: 16, borderRadius: 4, background: 'var(--n-e5)' }} />Produced</span>
+            <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 8, height: 6, borderRadius: 3, background: 'var(--n-bd)' }} /><span style={{ width: 8, height: 6, borderRadius: 3, background: 'var(--n-bd)' }} /></span>Forecast</span>
+            <span className="lg"><span style={{ width: 8, height: 16, borderRadius: 4, background: 'var(--n-0a)' }} />Selected hour</span>
             <span className="lg"><span className="dipc" style={{ position: 'static', transform: 'none', height: 20, fontSize: 12, padding: '0 6px' }}>−22%</span>Below forecast</span>
           </div>
         </div>
@@ -460,7 +460,7 @@ export default function Overview() {
               <span className="yl" style={{ bottom: 120 }}>50</span>
               <span className="yl" style={{ bottom: 180 }}>75</span>
               <span className="yl" style={{ bottom: 240 }}>100</span>
-              <span className="yl" style={{ bottom: 284, color: '#8A8A8A' }}>kW</span>
+              <span className="yl" style={{ bottom: 284, color: 'var(--n-8a)' }}>kW</span>
             </div>
             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
               <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300, pointerEvents: 'none' }}>
@@ -514,19 +514,19 @@ export default function Overview() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px', marginTop: 20 }}>
           <div style={{ flex: '1 1 400px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <span style={{ width: 64, height: 64, borderRadius: '50%', background: '#F4F4F4', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6" /></svg></span>
+              <span style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--n-f4)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6" /></svg></span>
               <div>
                 <span className="big"><CountUp value={29} /><span className="unit">°C</span></span>
-                <div style={{ fontSize: 14.5, color: '#4D4D4D', marginTop: 8 }}>Mostly sunny · feels like 31 °C</div>
+                <div style={{ fontSize: 14.5, color: 'var(--n-4d)', marginTop: 8 }}>Mostly sunny · feels like 31 °C</div>
               </div>
             </div>
             <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
               <div className="fc"><div className="fl">Sunlight</div><div className="fv">812 W/m²</div></div>
               <div className="fc"><div className="fl">Cloud cover</div><div className="fv">15%</div></div>
               <div className="fc"><div className="fl">Wind</div><div className="fv">9 km/h NE</div></div>
-              <div className="fc" style={{ borderTop: '1px solid #ECECEC', borderLeft: 0 }}><div className="fl">Humidity</div><div className="fv">58%</div></div>
-              <div className="fc" style={{ borderTop: '1px solid #ECECEC' }}><div className="fl">UV index</div><div className="fv">8 · very high</div></div>
-              <div className="fc" style={{ borderTop: '1px solid #ECECEC' }}><div className="fl">Sunset</div><div className="fv">18:04</div></div>
+              <div className="fc" style={{ borderTop: '1px solid var(--n-ec)', borderLeft: 0 }}><div className="fl">Humidity</div><div className="fv">58%</div></div>
+              <div className="fc" style={{ borderTop: '1px solid var(--n-ec)' }}><div className="fl">UV index</div><div className="fv">8 · very high</div></div>
+              <div className="fc" style={{ borderTop: '1px solid var(--n-ec)' }}><div className="fl">Sunset</div><div className="fv">18:04</div></div>
             </div>
           </div>
 
@@ -540,7 +540,7 @@ export default function Overview() {
                   <WeatherIcon kind={w.k} />
                   <span className="wv">{w.temp} °C</span>
                   <span className="ws">{w.sun} W/m²</span>
-                  <span className="ws" style={{ color: '#0A0A0A' }}>{w.kwh} kWh</span>
+                  <span className="ws" style={{ color: 'var(--n-0a)' }}>{w.kwh} kWh</span>
                 </div>
               ))}
             </div>
@@ -550,7 +550,7 @@ export default function Overview() {
         <div style={{ marginTop: 26 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px 16px' }}>
             <div><div style={{ fontSize: 15 }}>Next 7 days</div><div className="cs" style={{ marginTop: 2 }}>Expected output from the weather outlook. Pick a day for its detail.</div></div>
-            <span style={{ fontSize: 14, color: '#4D4D4D' }}>4,424 kWh expected this week</span>
+            <span style={{ fontSize: 14, color: 'var(--n-4d)' }}>4,424 kWh expected this week</span>
           </div>
           <div style={{ overflowX: 'auto', marginTop: 12 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(112px, 1fr))', gap: 10, minWidth: 840 }} onKeyDown={(e) => arrowNav(e, 'button.wday')}>
@@ -608,7 +608,7 @@ export default function Overview() {
                 <span className="yl" style={{ bottom: 100 }}>10</span>
                 <span className="yl" style={{ bottom: 150 }}>15</span>
                 <span className="yl" style={{ bottom: 200 }}>20</span>
-                <span className="yl" style={{ bottom: 232, color: '#8A8A8A' }}>MWh</span>
+                <span className="yl" style={{ bottom: 232, color: 'var(--n-8a)' }}>MWh</span>
               </div>
               <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                 <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 272, pointerEvents: 'none' }}>
@@ -632,10 +632,10 @@ export default function Overview() {
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', marginTop: 16, paddingLeft: 64 }}>
-            <span className="lg"><span className="sw" style={{ background: '#E6E6E6' }} />Used on site</span>
-            <span className="lg"><span className="sw" style={{ background: '#F0F0F0', boxShadow: 'inset 0 0 0 1px #E2E2E2' }} />Exported</span>
-            <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px #E2E2E2' }} />Forecast</span>
-            <span className="lg"><span className="sw" style={{ background: '#0A0A0A' }} />Selected month</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-e6)' }} />Used on site</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-f0)', boxShadow: 'inset 0 0 0 1px var(--n-e2)' }} />Exported</span>
+            <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px var(--n-e2)' }} />Forecast</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-0a)' }} />Selected month</span>
           </div>
           </>}
         </section>
@@ -654,34 +654,34 @@ export default function Overview() {
             return <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
             <span className="big"><CountUp value={((T.selfUsed + T.discharged) / used) * 100} /><span className="unit">%</span></span>
-            <span style={{ fontSize: 14.5, color: '#4D4D4D', maxWidth: 220, lineHeight: 1.4 }}>of site load met by solar and battery</span>
+            <span style={{ fontSize: 14.5, color: 'var(--n-4d)', maxWidth: 220, lineHeight: 1.4 }}>of site load met by solar and battery</span>
           </div>
 
           <div style={{ marginTop: 28 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Solar produced</span><span className="tnum" style={{ color: '#4D4D4D' }}>{Math.round(made)} kWh</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Solar produced</span><span className="tnum" style={{ color: 'var(--n-4d)' }}>{Math.round(made)} kWh</span></div>
             <div className="sbar" role="img" aria-label={`Solar went ${pct(T.selfUsed, made)} to the site, ${pct(T.charged, made)} to the battery, ${pct(T.export, made)} to the grid`}>
-              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: '#0A0A0A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(0) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(0) }} />
               <span className="sseg hx-grow-x" style={{ flex: `${T.charged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(1) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.export} 1 0`, background: '#C9C9C9', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(2) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.export} 1 0`, background: 'var(--n-c9)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(2) }} />
             </div>
             <div style={{ marginTop: 8 }}>
-              {row('#0A0A0A', 'To the site', T.selfUsed, made)}
+              {row('var(--n-0a)', 'To the site', T.selfUsed, made)}
               {row('#1FE88A', 'Into the battery', T.charged, made)}
-              {row('#C9C9C9', 'Exported', T.export, made)}
+              {row('var(--n-c9)', 'Exported', T.export, made)}
             </div>
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Site used</span><span className="tnum" style={{ color: '#4D4D4D' }}>{Math.round(used)} kWh</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Site used</span><span className="tnum" style={{ color: 'var(--n-4d)' }}>{Math.round(used)} kWh</span></div>
             <div className="sbar" role="img" aria-label={`Site load came ${pct(T.selfUsed, used)} from solar, ${pct(T.discharged, used)} from the battery, ${pct(T.import, used)} from the grid`}>
-              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: '#0A0A0A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(3) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(3) }} />
               <span className="sseg hx-grow-x" style={{ flex: `${T.discharged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(4) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.import} 1 0`, background: '#C9C9C9', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(5) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.import} 1 0`, background: 'var(--n-c9)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(5) }} />
             </div>
             <div style={{ marginTop: 8 }}>
-              {row('#0A0A0A', 'From solar', T.selfUsed, used)}
+              {row('var(--n-0a)', 'From solar', T.selfUsed, used)}
               {row('#1FE88A', 'From the battery', T.discharged, used)}
-              {row('#C9C9C9', 'From the grid', T.import, used)}
+              {row('var(--n-c9)', 'From the grid', T.import, used)}
             </div>
           </div>
             </>
@@ -703,7 +703,7 @@ export default function Overview() {
           <Seg label="Filter strings" options={TAB_OPTS} value={tab} onChange={setTab} />
           <div style={{ flex: 1 }} />
           <label className="srch" style={{ width: 360, maxWidth: '100%' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C5C5C" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ stroke: 'var(--n-5c)' }} strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
             <input ref={search} type="search" placeholder="Find a string, inverter or roof" aria-label="Find a string" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
@@ -724,9 +724,9 @@ export default function Overview() {
             <tbody>
               {rows.map((r, ri) => (
                 <tr key={r.id}>
-                  <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}><div style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>{r.id}</div><div className="sub2">{r.where}</div></th>
+                  <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}><div style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>{r.id}</div><div className="sub2">{r.where}</div></th>
                   <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span style={{ width: 52 }}>{r.now} kW</span><span className="trk"><span className="hx-grow-x" style={{ width: r.w, background: r.barColor, ...kStyle(ri) }} /></span></div></td>
-                  <td>{r.bad && <Tip content={r.vsTip}><span className="chip cp">{r.vs}</span></Tip>}{r.ok && <Tip content={r.vsTip}><span style={{ color: '#6B6B6B' }}>{r.vs}</span></Tip>}</td>
+                  <td>{r.bad && <Tip content={r.vsTip}><span className="chip cp">{r.vs}</span></Tip>}{r.ok && <Tip content={r.vsTip}><span style={{ color: 'var(--n-6b)' }}>{r.vs}</span></Tip>}</td>
                   <td>{r.today} kWh</td>
                   <td>{r.temp} °C</td>
                   <td style={{ color: r.cleanColor }}>{r.cleaned}</td>

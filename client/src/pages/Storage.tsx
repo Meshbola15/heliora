@@ -322,7 +322,7 @@ export default function Storage() {
     <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Storage</h1></div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2.5"></rect><path d="M21 10.5v3"></path></svg>200 kWh LFP battery</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: 'var(--n-ff)', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2.5"></rect><path d="M21 10.5v3"></path></svg>200 kWh LFP battery</span>
       </div>
 
       <div className="hrow">
@@ -346,7 +346,7 @@ export default function Storage() {
               <span style={{ fontSize: 15 }}>Reserve floor</span>
               <Seg role="radiogroup" label="Reserve floor" value={floor} onChange={changeFloor}
                 options={[20, 30, 40].map((v) => ({ value: v, label: v + '%' }))} />
-              <span style={{ fontSize: 14, color: '#6B6B6B', flex: '1 1 240px', lineHeight: 1.4 }}><span key={flash} className={fl}>{floorNote}</span></span>
+              <span style={{ fontSize: 14, color: 'var(--n-6b)', flex: '1 1 240px', lineHeight: 1.4 }}><span key={flash} className={fl}>{floorNote}</span></span>
             </div>
           </>)}
         </section>
@@ -358,7 +358,7 @@ export default function Storage() {
             {!ready ? <CardSkeleton rows={2} /> : (
               <div style={{ marginTop: 'auto', paddingTop: 18 }}>
                 <span className="big"><CountUp value={97} /><span className="unit">%</span></span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>412 cycles since March 2022</span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>412 cycles since March 2022</span></div>
               </div>
             )}
           </section>
@@ -369,7 +369,7 @@ export default function Storage() {
             {!ready ? <CardSkeleton rows={2} /> : (
               <div style={{ marginTop: 'auto', paddingTop: 18 }}>
                 <span className="big"><CountUp value={Math.max(...units.map((x) => x.temp))} /><span className="unit">°C</span></span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>Within the 15–35 °C range · Unit B, {siteClock(L.t)}</span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>Within the 15–35 °C range · Unit B, {siteClock(L.t)}</span></div>
               </div>
             )}
           </section>
@@ -383,9 +383,9 @@ export default function Storage() {
             <div className="cs">Level at the end of each hour. Pick an hour to see what the battery did.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', paddingTop: 4 }}>
-            <span className="lg"><span style={{ width: 12, height: 16, borderRadius: 6, background: '#E5E5E5' }}></span>Recorded</span>
-            <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 12, height: 6, borderRadius: 3, background: '#BDBDBD' }}></span><span style={{ width: 12, height: 6, borderRadius: 3, background: '#BDBDBD' }}></span></span>Forecast</span>
-            <span className="lg"><span style={{ width: 12, height: 16, borderRadius: 6, background: '#0A0A0A' }}></span>Selected hour</span>
+            <span className="lg"><span style={{ width: 12, height: 16, borderRadius: 6, background: 'var(--n-e5)' }}></span>Recorded</span>
+            <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 12, height: 6, borderRadius: 3, background: 'var(--n-bd)' }}></span><span style={{ width: 12, height: 6, borderRadius: 3, background: 'var(--n-bd)' }}></span></span>Forecast</span>
+            <span className="lg"><span style={{ width: 12, height: 16, borderRadius: 6, background: 'var(--n-0a)' }}></span>Selected hour</span>
             <span className="lg"><span style={{ width: 18, borderTop: '1.5px dashed #E5484D' }}></span>Reserve floor</span>
           </div>
         </div>
@@ -454,20 +454,20 @@ export default function Storage() {
             <tbody>
               {units.map((x, i) => (
                 <tr key={x.id} className={x.id === unit ? 'st-row on' : 'st-row'} onClick={() => setUnit(x.id)}>
-                  <th scope="row"><button type="button" className="st-unit" aria-pressed={x.id === unit} onClick={() => setUnit(x.id)}><span style={{ display: 'block', fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit {x.id}</span><span className="sub2" style={{ display: 'block' }}>{x.rack} · 50 kWh</span></button></th>
-                  <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span className="hx-grow-x" style={{ '--k': i, width: x.pct + '%', background: '#0A0A0A' } as CSSProperties}></span></span><span>{x.pct}%</span></div></td>
+                  <th scope="row"><button type="button" className="st-unit" aria-pressed={x.id === unit} onClick={() => setUnit(x.id)}><span style={{ display: 'block', fontWeight: 500, color: 'var(--n-0a)', fontSize: 15 }}>Unit {x.id}</span><span className="sub2" style={{ display: 'block' }}>{x.rack} · 50 kWh</span></button></th>
+                  <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span className="hx-grow-x" style={{ '--k': i, width: x.pct + '%', background: 'var(--n-0a)' } as CSSProperties}></span></span><span>{x.pct}%</span></div></td>
                   <td>{x.stored} kWh</td>
                   <td className="tnum">{x.kw >= 0 ? '+' : '−'}{Math.abs(x.kw).toFixed(1)} kW</td>
                   <td>{x.temp} °C</td>
                   <td>{x.health}%</td>
-                  <td style={x.spread > 20 ? { color: '#C62533' } : undefined}>{x.spread} mV</td>
+                  <td style={x.spread > 20 ? { color: 'var(--red-ink)' } : undefined}>{x.spread} mV</td>
                   <td><span className={x.chipCls}>{x.chip === 'Normal' && <span className="ldot"></span>}{x.chip}</span></td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" style={{ textAlign: 'left', fontWeight: 500, color: '#0A0A0A', height: 56, padding: 0 }}>All units</th>
+                <th scope="row" style={{ textAlign: 'left', fontWeight: 500, color: 'var(--n-0a)', height: 56, padding: 0 }}>All units</th>
                 <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{Math.round(L.soc)}%</td>
                 <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{L.stored.toFixed(1)} kWh</td>
                 <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{L.battery >= 0 ? '+' : '−'}{Math.abs(L.battery).toFixed(1)} kW</td>
@@ -483,7 +483,7 @@ export default function Storage() {
           <div className="cs" style={{ margin: 0 }}>Unit {u.id} · {u.rack}</div>
           <div className="fs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', marginTop: 10 }}>
             <div className="fc"><div className="fl">Cell range</div><div className="fv">{u.cellMin}–{u.cellMax} V</div></div>
-            <div className="fc"><div className="fl">Spread · 20 mV target</div><div className="fv" style={u.spread > 20 ? { color: '#C62533' } : undefined}>{u.spread} mV</div></div>
+            <div className="fc"><div className="fl">Spread · 20 mV target</div><div className="fv" style={u.spread > 20 ? { color: 'var(--red-ink)' } : undefined}>{u.spread} mV</div></div>
             <div className="fc"><div className="fl">Current · 512 V</div><div className="fv">+{((u.kw * 1000) / 512).toFixed(1)} A</div></div>
             <div className="fc"><div className="fl">Last balanced</div><div className="fv">{u.balanced}</div></div>
             <div className="fc"><div className="fl">Cycles</div><div className="fv">412</div></div>

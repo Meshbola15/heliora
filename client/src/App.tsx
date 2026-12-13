@@ -28,7 +28,7 @@ const AUTH_TITLES: Record<string, string> = {
 }
 
 function AuthPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div style={{ minHeight: '100vh', background: '#F4F7F5' }} />}>{children}</Suspense>
+  return <Suspense fallback={<div style={{ minHeight: '100vh', background: 'var(--bg)' }} />}>{children}</Suspense>
 }
 
 function Titled({ children }: { children: ReactNode }) {

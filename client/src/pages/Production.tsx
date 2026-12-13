@@ -66,7 +66,7 @@ type MCol = {
   tip: string; tipSub: string; aria: string
 }
 
-const INVERTER_TH: React.CSSProperties = { fontWeight: 500, color: '#0A0A0A', fontSize: 15 }
+const INVERTER_TH: React.CSSProperties = { fontWeight: 500, color: 'var(--n-0a)', fontSize: 15 }
 const FOOT_TD: React.CSSProperties = { fontWeight: 500, height: 56 }
 
 const k = (n: number) => ({ '--k': n }) as CSSProperties
@@ -89,11 +89,11 @@ const COLS: { key: SortKey; label: string; w: string }[] = [
 
 type Loss = { id: string; label: string; v: number; w: string; color: string; red?: boolean; why: string }
 const LOSSES: Loss[] = [
-  { id: 'weather', label: 'Weather', v: 1140, w: '100%', color: '#BDBDBD', why: 'cloud and rain on 4, 8, 9 and 12 Dec held irradiance below the clear-sky reference. Every string drops together, so there is nothing to fix.' },
-  { id: 'heat', label: 'Heat', v: 420, w: '37%', color: '#BDBDBD', why: 'panel output falls as cell temperature rises on warm afternoons. It is a property of the modules, not a fault, and cannot be acted on.' },
+  { id: 'weather', label: 'Weather', v: 1140, w: '100%', color: 'var(--n-bd)', why: 'cloud and rain on 4, 8, 9 and 12 Dec held irradiance below the clear-sky reference. Every string drops together, so there is nothing to fix.' },
+  { id: 'heat', label: 'Heat', v: 420, w: '37%', color: 'var(--n-bd)', why: 'panel output falls as cell temperature rises on warm afternoons. It is a property of the modules, not a fault, and cannot be acted on.' },
   { id: 'soiling', label: 'Soiling, 2 strings', v: 310, w: '27%', color: '#E5484D', red: true, why: 'soiling is the only loss here you can act on. Cleaning S-07 and S-08 should win back about 26 kWh a day.' },
-  { id: 'inverters', label: 'Inverters, cabling', v: 190, w: '17%', color: '#BDBDBD', why: 'conversion and DC cable losses across the four 30 kW inverters. They sit within the normal range and need no action.' },
-  { id: 'curtail', label: 'Curtailment', v: 0, w: '0%', color: '#BDBDBD', why: 'the grid connection never capped export this month, so no output was held back.' },
+  { id: 'inverters', label: 'Inverters, cabling', v: 190, w: '17%', color: 'var(--n-bd)', why: 'conversion and DC cable losses across the four 30 kW inverters. They sit within the normal range and need no action.' },
+  { id: 'curtail', label: 'Curtailment', v: 0, w: '0%', color: 'var(--n-bd)', why: 'the grid connection never capped export this month, so no output was held back.' },
 ]
 const LOSS_TOTAL = 2060
 
@@ -290,7 +290,7 @@ export default function Production() {
     <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Production</h1></div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>Westgate Depot · 120 kWp</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: 'var(--n-ff)', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>Westgate Depot · 120 kWp</span>
       </div>
 
       <div className="hrow">
@@ -300,7 +300,7 @@ export default function Production() {
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
             <span className="big"><CountUp value={6.7 + (L.today.solar - 364) / 1000} decimals={2} /><span className="unit">MWh</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8l5.5 6 3.5-3.5L19 16M19 16h-4.5M19 16v-4.5" /></svg></span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 7.3 MWh forecast</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8l5.5 6 3.5-3.5L19 16M19 16h-4.5M19 16v-4.5" /></svg></span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 7.3 MWh forecast</span></div>
           </div>
           )}
         </section>
@@ -310,7 +310,7 @@ export default function Production() {
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
             <span className="big"><CountUp value={80} /><span className="unit">%</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>On target · 83% without INV-C</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>On target · 83% without INV-C</span></div>
           </div>
           )}
         </section>
@@ -320,7 +320,7 @@ export default function Production() {
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
             <span className="big"><CountUp value={Math.max(90.2, L.solar)} decimals={1} /><span className="unit">kW</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="mini">12:24</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>75% of 120 kWp</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="mini">12:24</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>75% of 120 kWp</span></div>
           </div>
           )}
         </section>
@@ -330,7 +330,7 @@ export default function Production() {
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
             <span className="big"><CountUp value={1488} /><span className="unit">kWh/kWp</span></span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 16l5.5-6 3.5 3.5L19 8M19 8h-4.5M19 8v4.5" /></svg></span><span className="pct">+4%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 1,431 in 2025</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 16l5.5-6 3.5 3.5L19 8M19 8h-4.5M19 8v4.5" /></svg></span><span className="pct">+4%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 1,431 in 2025</span></div>
           </div>
           )}
         </section>
@@ -351,9 +351,9 @@ export default function Production() {
         {isDay && (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', marginTop: 14 }}>
-              <span className="lg"><span style={{ width: 10, height: 16, borderRadius: 5, background: '#E5E5E5' }} />Produced</span>
-              <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 10, height: 6, borderRadius: 3, background: '#BDBDBD' }} /><span style={{ width: 10, height: 6, borderRadius: 3, background: '#BDBDBD' }} /></span>Forecast</span>
-              <span className="lg"><span style={{ width: 10, height: 16, borderRadius: 5, background: '#0A0A0A' }} />Selected day</span>
+              <span className="lg"><span style={{ width: 10, height: 16, borderRadius: 5, background: 'var(--n-e5)' }} />Produced</span>
+              <span className="lg"><span style={{ display: 'inline-flex', flexDirection: 'column', gap: 3 }}><span style={{ width: 10, height: 6, borderRadius: 3, background: 'var(--n-bd)' }} /><span style={{ width: 10, height: 6, borderRadius: 3, background: 'var(--n-bd)' }} /></span>Forecast</span>
+              <span className="lg"><span style={{ width: 10, height: 16, borderRadius: 5, background: 'var(--n-0a)' }} />Selected day</span>
               <span className="lg"><span className="dipc" style={{ position: 'static', transform: 'none', height: 20, fontSize: 12, padding: '0 6px' }}>−22%</span>Below forecast</span>
             </div>
             <div style={{ overflowX: 'auto', marginTop: 10 }}>
@@ -364,7 +364,7 @@ export default function Production() {
                   <span className="yl" style={{ bottom: 120 }}>350</span>
                   <span className="yl" style={{ bottom: 180 }}>525</span>
                   <span className="yl" style={{ bottom: 240 }}>700</span>
-                  <span className="yl" style={{ bottom: 280, color: '#8A8A8A' }}>kWh</span>
+                  <span className="yl" style={{ bottom: 280, color: 'var(--n-8a)' }}>kWh</span>
                 </div>
                 <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                   <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300, pointerEvents: 'none' }}>
@@ -391,10 +391,10 @@ export default function Production() {
         {!isDay && (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', marginTop: 14 }}>
-              <span className="lg"><span className="sw" style={{ background: '#E6E6E6' }} />Used on site</span>
-              <span className="lg"><span className="sw" style={{ background: '#F0F0F0', boxShadow: 'inset 0 0 0 1px #E2E2E2' }} />Exported</span>
-              <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px #E2E2E2' }} />Forecast</span>
-              <span className="lg"><span className="sw" style={{ background: '#0A0A0A' }} />Selected month</span>
+              <span className="lg"><span className="sw" style={{ background: 'var(--n-e6)' }} />Used on site</span>
+              <span className="lg"><span className="sw" style={{ background: 'var(--n-f0)', boxShadow: 'inset 0 0 0 1px var(--n-e2)' }} />Exported</span>
+              <span className="lg"><span className="sw mh" style={{ boxShadow: 'inset 0 0 0 1px var(--n-e2)' }} />Forecast</span>
+              <span className="lg"><span className="sw" style={{ background: 'var(--n-0a)' }} />Selected month</span>
             </div>
             <div style={{ overflowX: 'auto', marginTop: 10 }}>
               <div style={{ display: 'flex', gap: 12, minWidth: 760 }}>
@@ -404,7 +404,7 @@ export default function Production() {
                   <span className="yl" style={{ bottom: 120 }}>10</span>
                   <span className="yl" style={{ bottom: 180 }}>15</span>
                   <span className="yl" style={{ bottom: 240 }}>20</span>
-                  <span className="yl" style={{ bottom: 280, color: '#8A8A8A' }}>MWh</span>
+                  <span className="yl" style={{ bottom: 280, color: 'var(--n-8a)' }}>MWh</span>
                 </div>
                 <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                   <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300, pointerEvents: 'none' }}>
@@ -477,7 +477,7 @@ export default function Production() {
                       <td>{r.now.toFixed(1)} kW</td>
                       <td>{r.today.toFixed(1)} kWh</td>
                       <td>{r.dec.toLocaleString('en-US')} kWh</td>
-                      <td style={soiled ? { color: '#C62533' } : undefined}>{r.pr}%</td>
+                      <td style={soiled ? { color: 'var(--red-ink)' } : undefined}>{r.pr}%</td>
                       <td>
                         {soiled
                           ? (cleaned
@@ -496,7 +496,7 @@ export default function Production() {
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row" style={{ textAlign: 'left', fontWeight: 500, color: '#0A0A0A', height: 56, padding: 0 }}>All 12 strings</th>
+                  <th scope="row" style={{ textAlign: 'left', fontWeight: 500, color: 'var(--n-0a)', height: 56, padding: 0 }}>All 12 strings</th>
                   <td style={FOOT_TD}>86.4 kW</td>
                   <td style={FOOT_TD}>364.0 kWh</td>
                   <td style={FOOT_TD}>6,656 kWh</td>
@@ -523,9 +523,9 @@ export default function Production() {
           <div style={{ marginTop: 14 }}>
             {LOSSES.map((l, i) => (
               <button key={l.id} type="button" className="lrow2 pr-lrow" aria-pressed={cause === l.id} onClick={() => setCause(l.id)}>
-                <span style={l.red ? { color: '#C62533' } : undefined}>{l.label}</span>
+                <span style={l.red ? { color: 'var(--red-ink)' } : undefined}>{l.label}</span>
                 <span className="track pr-track"><span className="hx-grow-x" style={{ width: l.w, background: l.color, ...k(i) }} /></span>
-                <span className="v" style={l.red ? { color: '#C62533' } : undefined}>{l.v.toLocaleString('en-US')} kWh</span>
+                <span className="v" style={l.red ? { color: 'var(--red-ink)' } : undefined}>{l.v.toLocaleString('en-US')} kWh</span>
               </button>
             ))}
           </div>

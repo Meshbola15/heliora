@@ -70,7 +70,7 @@ type SortKey = 'id' | 'now' | 'vs' | 'today' | 'temp' | 'days' | 'status'
 type IssueRec = { id: number; str: string; type: string; time: string; by: string }
 
 const ISSUE_TYPES = ['Shading or obstruction', 'Wiring or connector fault', 'Soiling or debris', 'Cracked or damaged panel', 'Inverter alarm on this string', 'Other']
-const RED = '#C62533'
+const RED = 'var(--red-ink)'
 let issueSeq = 0
 
 function Th({ k, label, w, sort, dir, onSort }: { k: SortKey; label: string; w: string; sort: SortKey | null; dir: 1 | -1; onSort: (k: SortKey) => void }) {
@@ -186,8 +186,8 @@ export default function Strings() {
     stCls: s.bad ? (isB ? 'chip cg' : 'chip cp') : 'chip cn',
     canBook: !!s.bad && !isB,
     isBooked: !!s.bad && isB,
-    vsColor: s.bad ? RED : '#0A0A0A',
-    cleanColor: s.days > 60 ? RED : '#0A0A0A',
+    vsColor: s.bad ? RED : 'var(--n-0a)',
+    cleanColor: s.days > 60 ? RED : 'var(--n-0a)',
     pattern: s.bad ? 'About 20% behind, every hour' : 'Within 3% of the other strings',
     cause: s.bad ? 'Dirt on the panels' : 'None found',
     gainLabel: s.bad ? 'Gain from cleaning' : 'Next cleaning due',
@@ -224,8 +224,8 @@ export default function Strings() {
     }
     return {
       id: x.id, where: x.roof + ' · ' + x.inv, now: x.now.toFixed(1), today: x.today.toFixed(1), temp: x.temp,
-      w: ((x.now / 10) * 100).toFixed(0) + '%', barColor: x.bad ? '#E5484D' : '#BDBDBD', vs: signed(vsOf(x)) + '%',
-      bad: !!x.bad, ok: !x.bad, cleaned: x.days + ' days ago', cleanColor: x.days > 60 ? RED : '#0A0A0A',
+      w: ((x.now / 10) * 100).toFixed(0) + '%', barColor: x.bad ? '#E5484D' : 'var(--n-bd)', vs: signed(vsOf(x)) + '%',
+      bad: !!x.bad, ok: !x.bad, cleaned: x.days + ' days ago', cleanColor: x.days > 60 ? RED : 'var(--n-0a)',
       status, stCls, canBook: !!x.bad && !b, isBooked: !!x.bad && b,
     }
   })
@@ -243,7 +243,7 @@ export default function Strings() {
           <div className="d">Saturday, 12 December 2026</div>
           <h1>Strings</h1>
         </div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: 'var(--n-ff)', fontSize: 15.5, whiteSpace: 'nowrap' }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 5h14l-2 10H4z" /><path d="M5 10h14M11.5 5l-1.5 10" /></svg>
           12 strings · 300 panels · 4 inverters
         </span>
@@ -256,9 +256,9 @@ export default function Strings() {
             <div className="cs">Each tile is one string of 25 panels, showing output now (updated {clock(L.t, true)}). Pick one for its detail.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', paddingTop: 4 }}>
-            <span className="lg"><span className="sw" style={{ background: '#F6F6F6', boxShadow: 'inset 0 0 0 1px #E6E6E6' }} />Normal</span>
-            <span className="lg"><span className="sw" style={{ background: '#FFF4F5', boxShadow: 'inset 0 0 0 1px #F8D3D8' }} />Below expected</span>
-            <span className="lg"><span className="sw" style={{ background: '#0A0A0A' }} />Selected</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-f6)', boxShadow: 'inset 0 0 0 1px var(--n-e6)' }} />Normal</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--red-wash-2)', boxShadow: 'inset 0 0 0 1px var(--red-line)' }} />Below expected</span>
+            <span className="lg"><span className="sw" style={{ background: 'var(--n-0a)' }} />Selected</span>
           </div>
         </div>
         {!ready ? (
@@ -381,7 +381,7 @@ export default function Strings() {
           <Seg label="Filter strings" options={tabs} value={tab} onChange={setTab} />
           <div style={{ flex: 1 }} />
           <label className="srch" style={{ width: 360, maxWidth: '100%' }}>
-            <Search size={18} color="#5C5C5C" aria-hidden="true" />
+            <Search size={18} style={{ color: 'var(--n-5c)' }} aria-hidden="true" />
             <input type="search" placeholder="Find a string, inverter or roof" aria-label="Find a string" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
@@ -405,9 +405,9 @@ export default function Strings() {
                   const rb = bookPending && busy === r.id
                   return (
                     <tr key={r.id} className={r.id === sel ? 'sg-sel' : undefined}>
-                      <th scope="row"><button className="rowbtn" onClick={() => select(r.id, true)} aria-label={`Show detail for ${r.id}`}><div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>{r.id}</div><div className="sub2">{r.where}</div></button></th>
+                      <th scope="row"><button className="rowbtn" onClick={() => select(r.id, true)} aria-label={`Show detail for ${r.id}`}><div className="rid" style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>{r.id}</div><div className="sub2">{r.where}</div></button></th>
                       <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span style={{ width: 52 }}>{r.now} kW</span><span className="trk"><span className="hx-grow-x" style={{ width: r.w, background: r.barColor, '--k': ri } as React.CSSProperties} /></span></div></td>
-                      <td>{r.bad && <span className="chip cp">{r.vs}</span>}{r.ok && <span style={{ color: '#6B6B6B' }}>{r.vs}</span>}</td>
+                      <td>{r.bad && <span className="chip cp">{r.vs}</span>}{r.ok && <span style={{ color: 'var(--n-6b)' }}>{r.vs}</span>}</td>
                       <td>{r.today} kWh</td>
                       <td>{r.temp} °C</td>
                       <td style={{ color: r.cleanColor }}>{r.cleaned}</td>

@@ -40,7 +40,7 @@ export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?
     <div className="hx-err" role="alert">
       <AlertTriangle size={17} />
       <span style={{ flex: 1 }}>{children}</span>
-      {onRetry && <button type="button" className="lnk" style={{ color: '#8F1D27' }} onClick={onRetry}>Try again</button>}
+      {onRetry && <button type="button" className="lnk" style={{ color: 'var(--red-ink-2)' }} onClick={onRetry}>Try again</button>}
     </div>
   )
 }

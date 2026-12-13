@@ -95,16 +95,16 @@ export default function Verify() {
         ))}
       </div>
 
-      <div style={{ marginTop: 16, minHeight: 24, fontSize: 14.5, color: '#4D4D4D', display: 'flex', alignItems: 'center', gap: 8 }} aria-live="polite">
+      <div style={{ marginTop: 16, minHeight: 24, fontSize: 14.5, color: 'var(--n-4d)', display: 'flex', alignItems: 'center', gap: 8 }} aria-live="polite">
         {state === 'busy' && <><Loader2 size={16} className="hx-spin" />Checking code…</>}
-        {state === 'good' && <span style={{ color: '#15803D' }}>Verified. Opening Westgate Depot…</span>}
+        {state === 'good' && <span style={{ color: 'var(--green-ink)' }}>Verified. Opening Westgate Depot…</span>}
       </div>
       {error && state === 'bad' && <ErrorNote>{error}</ErrorNote>}
 
       <div className="au-row" style={{ marginTop: 20 }}>
-        <span style={{ fontSize: 14.5, color: '#4D4D4D' }}>Didn’t get it?</span>
+        <span style={{ fontSize: 14.5, color: 'var(--n-4d)' }}>Didn’t get it?</span>
         {wait > 0
-          ? <span style={{ fontSize: 14.5, color: '#8A8A8A', fontVariantNumeric: 'tabular-nums' }}>Resend in 0:{String(wait).padStart(2, '0')}</span>
+          ? <span style={{ fontSize: 14.5, color: 'var(--n-8a)', fontVariantNumeric: 'tabular-nums' }}>Resend in 0:{String(wait).padStart(2, '0')}</span>
           : <button type="button" className="au-link" onClick={resend} disabled={resending}>{resending ? 'Sending…' : 'Resend code'}</button>}
       </div>
 

@@ -57,7 +57,7 @@ export default function Login() {
 
       <form onSubmit={submit} noValidate>
         <div className="au-fields">
-          {error && <ErrorNote>{error}{locked && <> <Link to="/forgot-password" viewTransition className="au-link" style={{ color: '#8F1D27' }}>Reset password</Link></>}</ErrorNote>}
+          {error && <ErrorNote>{error}{locked && <> <Link to="/forgot-password" viewTransition className="au-link" style={{ color: 'var(--red-ink-2)' }}>Reset password</Link></>}</ErrorNote>}
           <label className="fld">
             <span className="lbl">Work email</span>
             <input className={emailErr ? 'inp au-bad' : 'inp'} type="email" autoComplete="username" autoFocus value={email}

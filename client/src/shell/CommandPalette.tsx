@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarCheck, CornerDownLeft, FileDown, Search, UserPlus, Waypoints } from 'lucide-react'
+import { ArrowRight, CalendarCheck, CornerDownLeft, FileDown, Moon, Search, Sun, UserPlus, Waypoints } from 'lucide-react'
+import { useTheme } from '../state/theme'
 import { NAV } from './nav'
 import { CLEANING_DAY, SOILED, useApp } from '../state/context'
 import { CONTRACTOR } from '../data/org'
@@ -17,6 +18,7 @@ type Cmd = { id: string; group: 'Pages' | 'Strings' | 'Actions'; label: string; 
 
 export default function CommandPalette() {
   const { paletteOpen: open, setPaletteOpen, book, booked, toast } = useApp()
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState(0)
@@ -54,11 +56,13 @@ export default function CommandPalette() {
         run: () => { close(); toast({ title: 'Site report for 12 Dec is being prepared', sub: 'It will download when ready, usually under 10 seconds.' }) }, terms: 'export report pdf download day' },
       { id: 'stmt', group: 'Actions', label: 'Download November statement', hint: 'Billing · PDF', icon: <FileDown size={16} />,
         run: () => { close(); toast({ title: 'Downloading Northvale-WGD-2026-11.pdf', tone: 'success' }) }, terms: 'statement invoice bill november download' },
+      { id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', hint: 'Appearance', icon: theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />,
+        run: () => { close(); toggle() }, terms: 'theme dark light mode appearance night day' },
       { id: 'invite', group: 'Actions', label: 'Invite a teammate', hint: 'Settings · Team', icon: <UserPlus size={16} />, run: () => go('/settings#team'), terms: 'invite user team add member' },
     ]
     return [...pages, ...strings, ...actions]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [booked])
+  }, [booked, theme])
 
   const ql = q.trim().toLowerCase()
   const results = ql ? cmds.filter((c) => c.terms.toLowerCase().includes(ql) || c.label.toLowerCase().includes(ql)) : cmds.filter((c) => c.group !== 'Strings' || (SOILED as readonly string[]).includes(c.id))

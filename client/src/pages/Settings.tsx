@@ -29,10 +29,10 @@ const BATT: [SwKey, string, string][] = [
   ['export', 'Export once the battery is full', 'On: surplus earns $0.07 per kWh'],
 ]
 const TONES: Record<Person['tone'], [string, string]> = {
-  night: ['#0A0A0A', '#FFFFFF'],
-  ember: ['#E3F6EA', '#15803D'],
-  cell: ['#F0F0F0', '#2B2B2B'],
-  grid: ['#FFF4E0', '#B45309'],
+  night: ['var(--n-0a)', 'var(--n-ff)'],
+  ember: ['var(--green-wash)', 'var(--green-ink)'],
+  cell: ['var(--n-f0)', 'var(--n-2b)'],
+  grid: ['var(--amber-wash)', 'var(--amber-ink)'],
 }
 
 interface Draft {
@@ -226,7 +226,7 @@ export default function Settings() {
               </button>
             </>
           ) : (
-            <span className="mini" style={{ height: 46, padding: '0 18px', fontSize: 15, background: '#FFFFFF' }} aria-live="polite"><span className="ldot"></span>{lastSaved ? `Saved ${lastSaved}` : 'Up to date'}</span>
+            <span className="mini" style={{ height: 46, padding: '0 18px', fontSize: 15, background: 'var(--n-ff)' }} aria-live="polite"><span className="ldot"></span>{lastSaved ? `Saved ${lastSaved}` : 'Up to date'}</span>
           )}
         </div>
       </div>
@@ -304,7 +304,7 @@ export default function Settings() {
         {!ready ? <CardSkeleton rows={4} /> : (
           <>
             {inviting && (
-              <div className="se-invite" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 14px', marginTop: 18, padding: 16, border: '1px solid #ECECEC', borderRadius: 16 }}>
+              <div className="se-invite" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 14px', marginTop: 18, padding: 16, border: '1px solid var(--n-ec)', borderRadius: 16 }}>
                 <label className="fld" style={{ flex: '1 1 280px' }}><span className="lbl">Email</span>
                   <input className={emailErr ? 'inp se-bad' : 'inp'} type="email" placeholder="name@company.com" value={email} autoFocus aria-invalid={!!emailErr}
                     onChange={(e) => { setEmail(e.target.value); setEmailErr('') }} onKeyDown={(e) => { if (e.key === 'Enter') sendInvite() }} />
@@ -336,7 +336,7 @@ export default function Settings() {
                     const owner = p.access === 'Owner'
                     return (
                       <tr key={p.id} className={p.fresh ? 'hx-flash' : undefined}>
-                        <th scope="row"><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="av" style={{ background: bg, color: fg }}>{p.initials}</span><div style={{ minWidth: 0 }}><div style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div><div className="sub2">{p.pending ? `Invited ${p.pending.at} by ${p.pending.by}` : p.title}</div></div></div></th>
+                        <th scope="row"><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="av" style={{ background: bg, color: fg }}>{p.initials}</span><div style={{ minWidth: 0 }}><div style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div><div className="sub2">{p.pending ? `Invited ${p.pending.at} by ${p.pending.by}` : p.title}</div></div></div></th>
                         <td>{p.title}</td>
                         <td>{p.access}</td>
                         <td>{p.last}</td>

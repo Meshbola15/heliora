@@ -1,0 +1,146 @@
+/* Theme tokens. Light is the original Heliora palette; dark mirrors it.
+   Neutrals are named by their light value (--n-f4 is #F4F4F4 in light), so the
+   ramp reads in order; in dark the ramp inverts. Generated, then hand-tuned. */
+
+:root {
+  color-scheme: light;
+  --amber-ink: #B45309;
+  --amber-ink-2: #8F5B00;
+  --amber-line: #FFE2B0;
+  --amber-wash: #FFF4E0;
+  --bg: #F4F7F5;
+  --green-ink: #15803D;
+  --green-ink-2: #14532D;
+  --green-line: #CDEBD8;
+  --green-wash: #E3F6EA;
+  --green-wash-2: #E2F7EA;
+  --green-wash-3: #F2FBF6;
+  --line: #EAEEEB;
+  --line-2: #E3E7E4;
+  --line-3: #D5DAD6;
+  --n-0a: #0A0A0A;
+  --n-1a: #1A1A1A;
+  --n-1f: #1F1F1F;
+  --n-26: #262626;
+  --n-2b: #2B2B2B;
+  --n-33: #333333;
+  --n-3a: #3A3A3A;
+  --n-4d: #4D4D4D;
+  --n-5c: #5C5C5C;
+  --n-6b: #6B6B6B;
+  --n-7a: #7A7A7A;
+  --n-8a: #8A8A8A;
+  --n-9a: #9A9A9A;
+  --n-a3: #A3A3A3;
+  --n-bd: #BDBDBD;
+  --n-c9: #C9C9C9;
+  --n-cf: #CFCFCF;
+  --n-d4: #D4D4D4;
+  --n-d6: #D6D6D6;
+  --n-d9: #D9D9D9;
+  --n-e0: #E0E0E0;
+  --n-e2: #E2E2E2;
+  --n-e5: #E5E5E5;
+  --n-e6: #E6E6E6;
+  --n-ec: #ECECEC;
+  --n-ee: #EEEEEE;
+  --n-ef: #EFEFEF;
+  --n-f0: #F0F0F0;
+  --n-f1: #F1F1F1;
+  --n-f3: #F3F3F3;
+  --n-f4: #F4F4F4;
+  --n-f5: #F5F5F5;
+  --n-f6: #F6F6F6;
+  --n-f8: #F8F8F8;
+  --n-fa: #FAFAFA;
+  --n-ff: #FFFFFF;
+  --red-fill: #F6C3C9;
+  --red-ink: #C62533;
+  --red-ink-2: #8F1D27;
+  --red-ink-3: #8A1C27;
+  --red-line: #F8D3D8;
+  --red-wash: #FDE3E6;
+  --red-wash-2: #FFF4F5;
+  --red-wash-3: #FDE9EC;
+  --bg-glass: rgba(244, 247, 245, .82);
+  --bg-veil: rgba(244, 247, 245, .55);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --amber-ink: #FBBF24;
+  --amber-ink-2: #FCD34D;
+  --amber-line: #5A4214;
+  --amber-wash: #33260F;
+  --bg: #0E1110;
+  --green-ink: #4ADE80;
+  --green-ink-2: #86EFAC;
+  --green-line: #1F4A30;
+  --green-wash: #13301F;
+  --green-wash-2: #15301F;
+  --green-wash-3: #122219;
+  --line: #262B28;
+  --line-2: #2C312E;
+  --line-3: #3A403C;
+  --n-0a: #EEEEEE;
+  --n-1a: #E2E2E2;
+  --n-1f: #DEDEDE;
+  --n-26: #D8D8D8;
+  --n-2b: #D4D4D4;
+  --n-33: #C8C8C8;
+  --n-3a: #C3C3C3;
+  --n-4d: #B6B6B6;
+  --n-5c: #ABABAB;
+  --n-6b: #A0A0A0;
+  --n-7a: #959595;
+  --n-8a: #8A8A8A;
+  --n-9a: #7B7B7B;
+  --n-a3: #727272;
+  --n-bd: #555555;
+  --n-c9: #484848;
+  --n-cf: #434343;
+  --n-d4: #3F413F;
+  --n-d6: #3D3F3D;
+  --n-d9: #3B3D3B;
+  --n-e0: #353735;
+  --n-e2: #333533;
+  --n-e5: #303230;
+  --n-e6: #2F312F;
+  --n-ec: #292B29;
+  --n-ee: #282A28;
+  --n-ef: #272927;
+  --n-f0: #262826;
+  --n-f1: #252725;
+  --n-f3: #222422;
+  --n-f4: #212321;
+  --n-f5: #202220;
+  --n-f6: #202220;
+  --n-f8: #1E201E;
+  --n-fa: #1D1F1D;
+  --n-ff: #171917;
+  --red-fill: #5E242B;
+  --red-ink: #FF6B74;
+  --red-ink-2: #FF8E96;
+  --red-ink-3: #FFC9CE;
+  --red-line: #4D232A;
+  --red-wash: #3A1B1F;
+  --red-wash-2: #241618;
+  --red-wash-3: #2E1A1D;
+  --bg-glass: rgba(14, 17, 16, .82);
+  --bg-veil: rgba(14, 17, 16, .6);
+  --hx-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 18px 48px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .07);
+}
+
+/* ---------- Theme switch ------------------------------------------------- */
+.hx-theme-btn svg { position: absolute; transition: transform .5s var(--hx-spring), opacity .25s ease; opacity: 0; transform: rotate(-90deg) scale(.5); }
+.hx-theme-btn svg.on { opacity: 1; transform: none; }
+.hx-theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 12px; font-size: 14.5px; }
+.hx-theme-seg { padding: 3px; }
+.hx-theme-seg .segb { height: 30px; padding: 0 11px; display: inline-flex; align-items: center; }
+.hx-theme-seg .hx-thumb { top: 3px; bottom: 3px; }
+
+/* A quick crossfade between themes, instead of the page-level slide. */
+@keyframes hx-theme-out { to { opacity: 0; } }
+@keyframes hx-theme-in { from { opacity: 0; } }
+.hx-theme-swap::view-transition-old(root), .hx-theme-swap::view-transition-old(hx-page) { animation: hx-theme-out .35s ease both; }
+.hx-theme-swap::view-transition-new(root), .hx-theme-swap::view-transition-new(hx-page) { animation: hx-theme-in .35s ease both; }

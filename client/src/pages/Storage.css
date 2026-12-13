@@ -1,10 +1,10 @@
 .st-floor { transition: bottom .6s var(--hx-ease); }
 .st-tip small.st-sub { margin: 3px 0 0; font-size: 12.5px; }
 .st-unit { display: block; border: 0; background: transparent; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.st-unit:focus-visible { outline: 2px solid #0A0A0A; outline-offset: 4px; border-radius: 6px; }
+.st-unit:focus-visible { outline: 2px solid var(--n-0a); outline-offset: 4px; border-radius: 6px; }
 .st-row { cursor: pointer; transition: background-color .15s; }
-.st-row:hover td, .st-row:hover th { background: #FAFAFA; }
-.st-row.on td, .st-row.on th { background: #F6F6F6; }
+.st-row:hover td, .st-row:hover th { background: var(--n-fa); }
+.st-row.on td, .st-row.on th { background: var(--n-f6); }
 .st-detail { margin-top: 18px; animation: hx-fade 300ms ease-out both; }
 .st-srch { width: 220px; height: 40px; }
 .q .qs { transition: height .6s var(--hx-ease), background-color .12s; }

@@ -273,10 +273,10 @@ export default function Panels() {
     stCls,
     w: p.w,
     vs: signed(pct) + '%',
-    vsColor: ratio < 0.85 ? '#C62533' : '#0A0A0A',
+    vsColor: ratio < 0.85 ? 'var(--red-ink)' : 'var(--n-0a)',
     kwh: p.kwh.toFixed(2),
     temp: p.temp,
-    tColor: p.hot ? '#C62533' : '#0A0A0A',
+    tColor: p.hot ? 'var(--red-ink)' : 'var(--n-0a)',
     v: p.v.toFixed(1),
     a: (p.w / p.v).toFixed(2),
   }
@@ -350,7 +350,7 @@ export default function Panels() {
             height: 46,
             padding: '0 20px 0 16px',
             borderRadius: 23,
-            background: '#FFFFFF',
+            background: 'var(--n-ff)',
             fontSize: 15.5,
             whiteSpace: 'nowrap',
           }}
@@ -380,7 +380,7 @@ export default function Panels() {
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="mini">296 W expected</span>
-              <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>in this light</span>
+              <span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>in this light</span>
             </div>
           </div>
         </section>
@@ -402,7 +402,7 @@ export default function Panels() {
                   <path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" />
                 </svg>
               </span>
-              <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>
+              <span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>
                 {STATS.best.id} · {STATS.best.roof}
               </span>
             </div>
@@ -426,7 +426,7 @@ export default function Panels() {
                   <path d="M12 6v7.5M12 18v.2" />
                 </svg>
               </span>
-              <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>{STATS.worst.id} · likely hot spot</span>
+              <span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>{STATS.worst.id} · likely hot spot</span>
             </div>
           </div>
         </section>
@@ -444,7 +444,7 @@ export default function Panels() {
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="mini">3 issues</span>
-              <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>2 soiled strings, 1 panel</span>
+              <span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>2 soiled strings, 1 panel</span>
             </div>
           </div>
         </section>
@@ -532,7 +532,7 @@ export default function Panels() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span className={sel.swCls} style={{ width: 30, height: 30, borderRadius: 8, display: 'inline-block', flex: 'none', transition: 'background-color .3s' }}></span>
             <span key={selKey} className="hx-flash" style={{ fontSize: 20, fontWeight: 500 }}>{sel.id}</span>
-            <span style={{ fontSize: 15, color: '#4D4D4D' }}>{sel.where}</span>
+            <span style={{ fontSize: 15, color: 'var(--n-4d)' }}>{sel.where}</span>
             <span className={sel.stCls}>{sel.status}</span>
           </div>
           {hasAction && (
@@ -576,14 +576,14 @@ export default function Panels() {
               <tr>
                 <th scope="row">
                   <button className="rowbtn" onClick={() => showOnMap('S-03:7')} aria-label="Show S-03 panel 7 on the map">
-                    <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-03 · #7</div>
+                    <div className="rid" style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>S-03 · #7</div>
                     <div className="sub2">South roof · 1 panel</div>
                   </button>
                 </th>
                 <td><span className="chip cp">Likely hot spot</span></td>
                 <td>182 W</td>
-                <td style={{ color: '#C62533' }}>−39%</td>
-                <td style={{ color: '#C62533' }}>58 °C</td>
+                <td style={{ color: 'var(--red-ink)' }}>−39%</td>
+                <td style={{ color: 'var(--red-ink)' }}>58 °C</td>
                 <td>Thu 10 Dec</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -597,13 +597,13 @@ export default function Panels() {
               <tr>
                 <th scope="row">
                   <button className="rowbtn" onClick={() => showOnMap('S-07:12')} aria-label="Show S-07 on the map">
-                    <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-07 · all 25</div>
+                    <div className="rid" style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>S-07 · all 25</div>
                     <div className="sub2">Annex roof</div>
                   </button>
                 </th>
                 <td><span className={s07.stCls}>{s07.status}</span></td>
                 <td>224 W avg</td>
-                <td style={{ color: '#C62533' }}>−24%</td>
+                <td style={{ color: 'var(--red-ink)' }}>−24%</td>
                 <td>39 °C</td>
                 <td>Mid November</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
@@ -616,13 +616,13 @@ export default function Panels() {
               <tr>
                 <th scope="row">
                   <button className="rowbtn" onClick={() => showOnMap('S-08:12')} aria-label="Show S-08 on the map">
-                    <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-08 · all 25</div>
+                    <div className="rid" style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>S-08 · all 25</div>
                     <div className="sub2">Annex roof</div>
                   </button>
                 </th>
                 <td><span className={s08.stCls}>{s08.status}</span></td>
                 <td>236 W avg</td>
-                <td style={{ color: '#C62533' }}>−20%</td>
+                <td style={{ color: 'var(--red-ink)' }}>−20%</td>
                 <td>39 °C</td>
                 <td>Mid November</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
