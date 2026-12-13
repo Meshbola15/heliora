@@ -1,5 +1,14 @@
-import { Fragment, useState } from 'react'
-import Shell from '../components/Shell'
+import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
+import { ExternalLink, Loader2, LocateFixed } from 'lucide-react'
+import Menu from '../ui/Menu'
+import Seg from '../ui/Seg'
+import CountUp from '../ui/CountUp'
+import { Sk, CardSkeleton } from '../ui/Layout'
+import { usePageReady, usePending, failOnce } from '../ui/hooks'
+import { useApp, CLEANING_DAY, HOT_TICKET } from '../state/context'
+import { CONTRACTOR, ME } from '../data/org'
 
 interface StringInfo {
   inv: string
@@ -40,6 +49,9 @@ const ROOFS: [string, string[]][] = [
 ]
 const EXP = 296
 const HOT = { s: 'S-03', n: 7, w: 182 }
+const TICKET_REF = HOT_TICKET
+const ROW_IDS = ROOFS.flatMap((r) => r[1])
+const ROW_INDEX: Record<string, number> = Object.fromEntries(ROW_IDS.map((id, i) => [id, i]))
 
 function rnd(i: number): number {
   const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453
@@ -127,8 +139,14 @@ export default function Panels() {
   const [selKey, setSelKey] = useState('S-03:7')
   const [mode, setMode] = useState<Mode>('now')
   const [vals, setVals] = useState(true)
-  const [ticket, setTicket] = useState(false)
-  const [booked, setBooked] = useState<Record<string, boolean>>({})
+  const { booked, book, unbook, toast, hotTicket: ticket, setHotTicket: setTicket } = useApp()
+  const ready = usePageReady('panels')
+  const navigate = useNavigate()
+  const [ticketPending, runTicket] = usePending()
+  const [cleanPending, runClean] = usePending()
+  const [cleanId, setCleanId] = useState<string | null>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const [hover, setHover] = useState<{ key: string; x: number; y: number } | null>(null)
 
   const roofs = ROOFS.map((r) => {
     let rtot = 0
@@ -175,32 +193,69 @@ export default function Panels() {
   let actLabel = ''
   let actCls = 'pg'
 
-  const toggleBooked = (id: string) => {
-    setBooked((prev) => {
-      const b = Object.assign({}, prev)
-      if (b[id]) delete b[id]
-      else b[id] = true
-      return b
+  const openTicket = () => {
+    const fail = failOnce('clearfield-tickets')
+    runTicket({ ms: 1100, fail }).then(
+      () => {
+        setTicket(true)
+        toast({
+          title: 'Ticket ' + TICKET_REF + ' created',
+          sub: 'Assigned to ' + CONTRACTOR.tech + ', ' + CONTRACTOR.company + ' · ' + CONTRACTOR.sla,
+          tone: 'success',
+          action: { label: 'Undo', run: () => setTicket(false) },
+        })
+      },
+      () =>
+        toast({
+          title: "Clearfield's ticketing system didn't respond",
+          sub: 'No ticket was created for S-03 panel 7.',
+          tone: 'error',
+          action: { label: 'Try again', run: openTicket },
+        }),
+    )
+  }
+  const cancelTicket = () => {
+    setTicket(false)
+    toast({ title: 'Ticket ' + TICKET_REF + ' withdrawn', sub: CONTRACTOR.tech + ' has been notified', action: { label: 'Undo', run: () => setTicket(true) } })
+  }
+  const toggleTicket = () => (ticket ? cancelTicket() : openTicket())
+  const bookClean = (id: string) => {
+    setCleanId(id)
+    runClean({ ms: 800 }).then(() => {
+      book([id])
+      toast({
+        title: 'Cleaning booked for ' + id,
+        sub: CLEANING_DAY + ' · ' + CONTRACTOR.company + ' · booked by ' + ME.name + ' 13:42',
+        tone: 'success',
+        action: { label: 'Undo', run: () => unbook([id]) },
+      })
     })
   }
-  const toggleTicket = () => setTicket((t) => !t)
+  const toggleBooked = (id: string) => {
+    if (booked[id]) {
+      unbook([id])
+      toast({ title: 'Cleaning cancelled for ' + id, action: { label: 'Undo', run: () => book([id]) } })
+    } else bookClean(id)
+  }
+  const spin = (id: string) => cleanPending && cleanId === id
 
   if (p.hot) {
     status = ticket ? 'Ticket open' : 'Likely hot spot'
     stCls = ticket ? 'chip cgy' : 'chip cp'
     why =
-      'This panel runs 17 °C hotter than its neighbours and its voltage has dropped by a sixth, which usually means a failed cell or bypass diode. It needs a technician, not a clean.'
+      'This panel runs 17 °C hotter than its neighbours and its voltage has dropped by a sixth, which usually means a failed cell or bypass diode. It needs a technician, not a clean.' +
+      (ticket ? ' Ticket ' + TICKET_REF + ' opened 13:42 by ' + ME.name + ', assigned to ' + CONTRACTOR.tech + ' (' + CONTRACTOR.company + ').' : '')
     hasAction = true
     act = toggleTicket
-    actLabel = ticket ? 'Ticket created · undo' : 'Create repair ticket'
+    actLabel = ticket ? 'Ticket ' + TICKET_REF + ' · undo' : ticketPending ? 'Creating ticket…' : 'Create repair ticket'
     actCls = ticket ? 'btn2 done' : 'btn1'
   } else if (s.soiled) {
-    status = isBooked ? 'Cleaning Mon 14 Dec' : 'Soiling likely'
+    status = isBooked ? 'Cleaning ' + CLEANING_DAY : 'Soiling likely'
     stCls = isBooked ? 'chip cg' : 'chip cp'
     why = 'Every panel on the Annex roof is down by about the same amount, at every hour. An even loss like that points to dirt, not damage.'
     hasAction = true
     act = () => toggleBooked(sid)
-    actLabel = isBooked ? 'Cleaning booked · undo' : 'Book cleaning for ' + sid
+    actLabel = isBooked ? 'Cleaning booked · undo' : spin(sid) ? 'Booking…' : 'Book cleaning for ' + sid
     actCls = isBooked ? 'btn2 done' : 'btn1'
   } else if (ratio >= 1.02) {
     why = 'A little above expected. Panels at the cooler ends of a row usually run slightly ahead.'
@@ -224,18 +279,59 @@ export default function Panels() {
   const stringRow = (id: string) => {
     const b = !!booked[id]
     return {
-      status: b ? 'Cleaning Mon 14 Dec' : 'Soiling',
+      status: b ? 'Cleaning ' + CLEANING_DAY : 'Soiling',
       stCls: b ? 'chip cg' : 'chip cp',
-      label: b ? 'Undo' : 'Book cleaning',
+      label: b ? 'Undo' : spin(id) ? 'Booking…' : 'Book cleaning',
       cls: b ? 'lnk' : 'pg',
       act: () => toggleBooked(id),
+      busy: spin(id),
     }
   }
   const s07 = stringRow('S-07')
   const s08 = stringRow('S-08')
 
+  const focusKey = (key: string) => {
+    requestAnimationFrame(() => mapRef.current?.querySelector<HTMLElement>('[data-key="' + key + '"]')?.focus({ preventScroll: false }))
+  }
+  const showOnMap = (key: string) => {
+    setSelKey(key)
+    mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    focusKey(key)
+  }
+  const onMapKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const k = e.key
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return
+    e.preventDefault()
+    let ri = ROW_INDEX[sid]
+    let c = n
+    if (k === 'ArrowLeft') c = Math.max(1, c - 1)
+    else if (k === 'ArrowRight') c = Math.min(25, c + 1)
+    else if (k === 'Home') c = 1
+    else if (k === 'End') c = 25
+    else if (k === 'ArrowUp') ri = Math.max(0, ri - 1)
+    else ri = Math.min(ROW_IDS.length - 1, ri + 1)
+    const key = ROW_IDS[ri] + ':' + c
+    setSelKey(key)
+    focusKey(key)
+  }
+  const showTip = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    setHover({ key: el.dataset.key ?? '', x: r.left + r.width / 2, y: r.top })
+  }
+  const hp = hover ? PANELS[hover.key.split(':')[0]]?.[+hover.key.split(':')[1] - 1] : undefined
+
+  const rowMenu = (label: string, key: string, sId: string) => (
+    <Menu
+      label={'Actions for ' + label}
+      items={[
+        { label: 'Show on map', icon: <LocateFixed size={15} />, onSelect: () => showOnMap(key) },
+        { label: 'Open string ' + sId, icon: <ExternalLink size={15} />, onSelect: () => void navigate('/strings?s=' + sId, { viewTransition: true }) },
+      ]}
+    />
+  )
+
   return (
-    <Shell>
+    <>
       <div className="ph">
         <div>
           <div className="d">Saturday, 12 December 2026 · 13:40</div>
@@ -269,10 +365,14 @@ export default function Panels() {
           <span className="ct">Average per panel</span>
           <span className="cs">Output now, all 300 panels</span>
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">
-              {STATS.avg}
-              <span className="unit">W</span>
-            </span>
+            {ready ? (
+              <span className="big">
+                <CountUp value={STATS.avg} />
+                <span className="unit">W</span>
+              </span>
+            ) : (
+              <Sk w={120} h={44} r={8} />
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="mini">296 W expected</span>
               <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>in this light</span>
@@ -283,10 +383,14 @@ export default function Panels() {
           <span className="ct">Best panel</span>
           <span className="cs">Highest output right now</span>
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">
-              {STATS.best.w}
-              <span className="unit">W</span>
-            </span>
+            {ready ? (
+              <span className="big">
+                <CountUp value={STATS.best.w} />
+                <span className="unit">W</span>
+              </span>
+            ) : (
+              <Sk w={120} h={44} r={8} />
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="dup">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -303,10 +407,14 @@ export default function Panels() {
           <span className="ct">Weakest panel</span>
           <span className="cs">Lowest output right now</span>
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">
-              {STATS.worst.w}
-              <span className="unit">W</span>
-            </span>
+            {ready ? (
+              <span className="big">
+                <CountUp value={STATS.worst.w} />
+                <span className="unit">W</span>
+              </span>
+            ) : (
+              <Sk w={120} h={44} r={8} />
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="ddn">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -321,10 +429,14 @@ export default function Panels() {
           <span className="ct">Below 85% of expected</span>
           <span className="cs">Panels worth a look</span>
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">
-              {STATS.low}
-              <span className="unit">of 300</span>
-            </span>
+            {ready ? (
+              <span className="big">
+                <CountUp value={STATS.low} />
+                <span className="unit">of 300</span>
+              </span>
+            ) : (
+              <Sk w={120} h={44} r={8} />
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
               <span className="mini">3 issues</span>
               <span style={{ fontSize: 14.5, color: '#6B6B6B' }}>2 soiled strings, 1 panel</span>
@@ -340,19 +452,7 @@ export default function Panels() {
             <div className="cs">Every panel, laid out by roof and string. Colour shows output against what the panel should make in this light.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 16px' }}>
-            <div className="seg" role="tablist" aria-label="Measure">
-              {MODES.map((m) => (
-                <button
-                  key={m[0]}
-                  role="tab"
-                  className={mode === m[0] ? 'segb on' : 'segb'}
-                  aria-selected={mode === m[0]}
-                  onClick={() => setMode(m[0])}
-                >
-                  {m[1]}
-                </button>
-              ))}
-            </div>
+            <Seg label="Measure" options={MODES.map((m) => ({ value: m[0], label: m[1] }))} value={mode} onChange={setMode} />
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14.5 }}>
               Values
               <button
@@ -373,7 +473,10 @@ export default function Panels() {
           <span className="lgs"><i className="b1"></i>70–85%</span>
           <span className="lgs"><i className="b0"></i>Under 70%</span>
         </div>
-        <div style={{ overflowX: 'auto', marginTop: 18 }}>
+        {!ready ? (
+          <CardSkeleton rows={6} chart={160} />
+        ) : (
+        <div ref={mapRef} style={{ overflowX: 'auto', marginTop: 18, scrollMarginTop: 90 }}>
           <div className="pmap" style={{ minWidth: 1000 }}>
             {roofs.map((rf) => (
               <Fragment key={rf.name}>
@@ -387,15 +490,20 @@ export default function Panels() {
                       <b>{r.id}</b>
                       <span>{r.total}</span>
                     </div>
-                    <div className="pgrid">
-                      {r.panels.map((pp) => (
+                    <div className="pgrid" onKeyDown={onMapKey} onMouseLeave={() => setHover(null)}>
+                      {r.panels.map((pp, ci) => (
                         <button
                           key={pp.key}
-                          className={pp.cls}
+                          data-key={pp.key}
+                          className={pp.cls + ' hx-pop-in'}
+                          style={{ '--k': ROW_INDEX[r.id] * 1.2 + ci * 0.5 } as CSSProperties}
+                          tabIndex={pp.sel ? 0 : -1}
                           onClick={() => setSelKey(pp.key)}
+                          onMouseEnter={(e) => showTip(e.currentTarget)}
+                          onFocus={(e) => showTip(e.currentTarget)}
+                          onBlur={() => setHover(null)}
                           aria-pressed={pp.sel}
                           aria-label={pp.aria}
-                          title={pp.aria}
                         >
                           {pp.label}
                         </button>
@@ -407,27 +515,35 @@ export default function Panels() {
             ))}
           </div>
         </div>
+        )}
+        {hover && hp && createPortal(
+          <div className="hx-tip" role="tooltip" style={{ left: hover.x, top: hover.y, transform: 'translate(-50%, calc(-100% - 8px))' }}>
+            <b>{hover.key.replace(':', ' #')}</b> · {hp.w} W · {hp.kwh.toFixed(2)} kWh · {hp.temp} °C · {hp.v.toFixed(1)} V
+          </div>,
+          document.body,
+        )}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px', marginTop: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className={sel.swCls} style={{ width: 30, height: 30, borderRadius: 8, display: 'inline-block', flex: 'none' }}></span>
-            <span style={{ fontSize: 20, fontWeight: 500 }}>{sel.id}</span>
+            <span className={sel.swCls} style={{ width: 30, height: 30, borderRadius: 8, display: 'inline-block', flex: 'none', transition: 'background-color .3s' }}></span>
+            <span key={selKey} className="hx-flash" style={{ fontSize: 20, fontWeight: 500 }}>{sel.id}</span>
             <span style={{ fontSize: 15, color: '#4D4D4D' }}>{sel.where}</span>
             <span className={sel.stCls}>{sel.status}</span>
           </div>
           {hasAction && (
-            <button className={actCls} onClick={act}>
+            <button className={actCls} onClick={act} disabled={ticketPending || cleanPending}>
+              {(ticketPending && p.hot) || spin(sid) ? <Loader2 size={15} className="hx-spin" style={{ marginRight: 8, verticalAlign: -2 }} /> : null}
               {actLabel}
             </button>
           )}
         </div>
         <div className="fs" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', marginTop: 14 }}>
-          <div className="fc"><div className="fl">Output now</div><div className="fv">{sel.w} W</div></div>
-          <div className="fc"><div className="fl">vs expected</div><div className="fv" style={{ color: sel.vsColor }}>{sel.vs}</div></div>
-          <div className="fc"><div className="fl">Today</div><div className="fv">{sel.kwh} kWh</div></div>
-          <div className="fc"><div className="fl">Panel temp</div><div className="fv" style={{ color: sel.tColor }}>{sel.temp} °C</div></div>
-          <div className="fc"><div className="fl">Voltage</div><div className="fv">{sel.v} V</div></div>
-          <div className="fc"><div className="fl">Current</div><div className="fv">{sel.a} A</div></div>
+          <div className="fc"><div className="fl">Output now</div><div className="fv hx-flash" key={selKey}>{sel.w} W</div></div>
+          <div className="fc"><div className="fl">vs expected</div><div className="fv hx-flash" key={selKey} style={{ color: sel.vsColor }}>{sel.vs}</div></div>
+          <div className="fc"><div className="fl">Today</div><div className="fv hx-flash" key={selKey}>{sel.kwh} kWh</div></div>
+          <div className="fc"><div className="fl">Panel temp</div><div className="fv hx-flash" key={selKey} style={{ color: sel.tColor }}>{sel.temp} °C</div></div>
+          <div className="fc"><div className="fl">Voltage</div><div className="fv hx-flash" key={selKey}>{sel.v} V</div></div>
+          <div className="fc"><div className="fl">Current</div><div className="fv hx-flash" key={selKey}>{sel.a} A</div></div>
         </div>
         <p className="why"><b>Why:</b> {why}</p>
       </section>
@@ -435,6 +551,7 @@ export default function Panels() {
       <section className="card" aria-label="Panels to check">
         <div className="ct">Panels to check</div>
         <div className="cs">Issues the panel map found, worst first. Pick one to find it on the map.</div>
+        {!ready ? <CardSkeleton rows={4} /> : (
         <div style={{ overflowX: 'auto', marginTop: 12 }}>
           <table className="t" style={{ minWidth: 960 }}>
             <thead>
@@ -453,7 +570,7 @@ export default function Panels() {
             <tbody>
               <tr>
                 <th scope="row">
-                  <button className="rowbtn" onClick={() => setSelKey('S-03:7')} aria-label="Show S-03 panel 7 on the map">
+                  <button className="rowbtn" onClick={() => showOnMap('S-03:7')} aria-label="Show S-03 panel 7 on the map">
                     <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-03 · #7</div>
                     <div className="sub2">South roof · 1 panel</div>
                   </button>
@@ -464,14 +581,17 @@ export default function Panels() {
                 <td style={{ color: '#C62533' }}>58 °C</td>
                 <td>Thu 10 Dec</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
-                  <button className={ticket ? 'lnk' : 'pg'} onClick={toggleTicket}>
-                    {ticket ? 'Ticket created · undo' : 'Create repair ticket'}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button className={ticket ? 'lnk' : 'pg'} onClick={toggleTicket} disabled={ticketPending}>
+                    {ticket ? 'Ticket ' + TICKET_REF + ' · undo' : ticketPending ? 'Creating ticket…' : 'Create repair ticket'}
                   </button>
+                  {rowMenu('S-03 panel 7', 'S-03:7', 'S-03')}
+                  </span>
                 </td>
               </tr>
               <tr>
                 <th scope="row">
-                  <button className="rowbtn" onClick={() => setSelKey('S-07:12')} aria-label="Show S-07 on the map">
+                  <button className="rowbtn" onClick={() => showOnMap('S-07:12')} aria-label="Show S-07 on the map">
                     <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-07 · all 25</div>
                     <div className="sub2">Annex roof</div>
                   </button>
@@ -482,12 +602,15 @@ export default function Panels() {
                 <td>39 °C</td>
                 <td>Mid November</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
-                  <button className={s07.cls} onClick={s07.act}>{s07.label}</button>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button className={s07.cls} onClick={s07.act} disabled={cleanPending}>{s07.label}</button>
+                  {rowMenu('S-07', 'S-07:12', 'S-07')}
+                  </span>
                 </td>
               </tr>
               <tr>
                 <th scope="row">
-                  <button className="rowbtn" onClick={() => setSelKey('S-08:12')} aria-label="Show S-08 on the map">
+                  <button className="rowbtn" onClick={() => showOnMap('S-08:12')} aria-label="Show S-08 on the map">
                     <div className="rid" style={{ fontSize: 15, color: '#0A0A0A', fontWeight: 500 }}>S-08 · all 25</div>
                     <div className="sub2">Annex roof</div>
                   </button>
@@ -498,14 +621,18 @@ export default function Panels() {
                 <td>39 °C</td>
                 <td>Mid November</td>
                 <td style={{ textAlign: 'right', paddingRight: 0 }}>
-                  <button className={s08.cls} onClick={s08.act}>{s08.label}</button>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button className={s08.cls} onClick={s08.act} disabled={cleanPending}>{s08.label}</button>
+                  {rowMenu('S-08', 'S-08:12', 'S-08')}
+                  </span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
+        )}
         <p className="why"><b>Why:</b> the string view can’t see S-03 #7. Its string still reads 0% against expected because the other 24 panels cover most of the gap.</p>
       </section>
-    </Shell>
+    </>
   )
 }

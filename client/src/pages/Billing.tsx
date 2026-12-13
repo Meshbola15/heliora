@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import Shell from '../components/Shell'
+import { ArrowDown, ArrowUp, Download, FileSpreadsheet, Loader2, Mail, SearchX } from 'lucide-react'
+import './Billing.css'
+import Seg from '../ui/Seg'
+import Menu from '../ui/Menu'
+import type { MenuEntry } from '../ui/Menu'
+import CountUp from '../ui/CountUp'
+import { CardSkeleton, Empty, Sk } from '../ui/Layout'
+import { usePageReady, usePending } from '../ui/hooks'
+import { useApp } from '../state/context'
 
 type Month = [string, string, number, number]
 type Stmt = [string, string, number, number, number, number, string]
@@ -36,10 +44,29 @@ function Trend({ sw, d }: { sw: string; d: string }) {
 const UP = 'M5 16l5.5-6 3.5 3.5L19 8M19 8h-4.5M19 8v4.5'
 const CHECK = 'M5 12.5l4.5 4.5L19 7.5'
 
-export default function Billing() {
-  const [month, setMonth] = useState(11)
-  const [dl, setDl] = useState<Record<number, boolean>>({})
+type Filter = 'all' | 'open' | 'paid'
+type SortKey = 'ym' | 'imp' | 'chg' | 'exp' | 'cr' | 'net'
+const FILTERS: { value: Filter; label: string }[] = [{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'paid', label: 'Paid' }]
+const COLS: { key: SortKey; label: string; w: string }[] = [
+  { key: 'ym', label: 'Period', w: '14%' }, { key: 'imp', label: 'Imported', w: '12%' }, { key: 'chg', label: 'Charges', w: '10%' },
+  { key: 'exp', label: 'Exported', w: '11%' }, { key: 'cr', label: 'Credit', w: '9%' }, { key: 'net', label: 'Net', w: '10%' },
+]
+const file = (ym: number, ext: string) => `Northvale-WGD-2026-${String(ym).padStart(2, '0')}.${ext}`
 
+export default function Billing() {
+  const ready = usePageReady('billing')
+  const { toast } = useApp()
+  const [month, setMonth] = useState(11)
+  const [hover, setHover] = useState<number | null>(null)
+  const [picked, setPicked] = useState(false)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'ym', dir: -1 })
+  const [dl, setDl] = useState<Record<number, boolean>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const [pending, run] = usePending()
+
+  const shown = hover ?? month
   const mcols = MONTHS.map((m, i) => {
     const sel = month === i
     const isDec = i === 11
@@ -53,9 +80,10 @@ export default function Billing() {
     blocks.forEach((bk, k) => { top += bk.h + (k ? 4 : 0) })
     return {
       cls: sel ? 'col on' : 'col', sel, lab: m[0], blocks,
-      tipB: top + 10, tipCls: i >= 10 ? 'tip tr' : 'tip', tip: money(total), tipSub: isDec ? 'saved so far' : 'saved in ' + m[0],
-      aria: m[1] + ', ' + money(total) + ' saved',
-      pick: () => setMonth(i),
+      tipB: top + 10, tipCls: i >= 10 ? 'tip tr' : 'tip', tip: money(total),
+      tipSub: isDec ? 'saved so far' : money(avoided) + ' + ' + money(credit) + ' credit',
+      aria: m[1] + ', ' + money(total) + ' saved' + (isDec ? ' so far' : ''),
+      pick: () => { setMonth(i); setPicked(true) },
     }
   })
   const m = MONTHS[month]
@@ -68,19 +96,49 @@ export default function Billing() {
     { l: 'Total saved', v: money(avoided + credit) },
   ]
 
-  const stmts = STMTS.map((r, i) => {
-    const open = r[6] === 'open'
-    const done = !!dl[i]
-    return {
-      period: r[0], sub: r[1], imp: num(r[2]), chg: money(r[3]), exp: num(r[4]), cr: money(r[5]), net: money(r[3] - r[5]),
-      status: open ? 'Open · closes 31 Dec' : r[6], stCls: open ? 'chip cgy' : 'chip cg',
-      canDl: !open, dlCls: 'pg', dlLabel: done ? 'Downloaded' : 'Download PDF',
-      dl: () => setDl((p) => ({ ...p, [i]: true })),
-    }
-  })
+  const all = STMTS.map((r, i) => ({ r, i, ym: 12 - i, open: r[6] === 'open', net: r[3] - r[5] }))
+  const needle = q.trim().toLowerCase()
+  const rows = all
+    .filter((x) => (filter === 'all' || (filter === 'open') === x.open) && (!needle || (x.r[0] + ' ' + x.r[1]).toLowerCase().includes(needle)))
+    .sort((a, b) => {
+      const va = sort.key === 'ym' ? a.ym : sort.key === 'imp' ? a.r[2] : sort.key === 'chg' ? a.r[3] : sort.key === 'exp' ? a.r[4] : sort.key === 'cr' ? a.r[5] : a.net
+      const vb = sort.key === 'ym' ? b.ym : sort.key === 'imp' ? b.r[2] : sort.key === 'chg' ? b.r[3] : sort.key === 'exp' ? b.r[4] : sort.key === 'cr' ? b.r[5] : b.net
+      return (va - vb) * sort.dir
+    })
+  const sortBy = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: -1 }))
+  const clear = () => { setQ(''); setFilter('all') }
+
+  const pdf = async (x: (typeof all)[number]) => {
+    const name = file(x.ym, 'pdf')
+    setBusy(name)
+    try {
+      await run({ ms: x.open ? 700 : 1100, fail: x.open })
+      setDl((p) => ({ ...p, [x.i]: true }))
+      toast({ title: 'Statement downloaded', sub: name, tone: 'success' })
+    } catch {
+      toast({ title: 'December statement is not final yet', sub: 'It closes on 31 Dec, so a final PDF cannot be produced. Download the CSV for usage so far.', tone: 'error' })
+    } finally { setBusy(null) }
+  }
+  const csv = (x: (typeof all)[number]) => {
+    const name = file(x.ym, 'csv')
+    toast({ title: 'CSV exported', sub: name + (x.open ? ' · usage to 12 Dec 13:40' : ''), tone: 'success' })
+  }
+  const email = async (x: (typeof all)[number]) => {
+    const name = file(x.ym, 'pdf')
+    setBusy('mail-' + name)
+    await run({ ms: 1000 })
+    setBusy(null)
+    toast({ title: 'Statement emailed to Lena Vogt', sub: (x.open ? 'Usage summary to 12 Dec' : name) + ' · sent 13:41', tone: 'success' })
+  }
+  const menu = (x: (typeof all)[number]): MenuEntry[] => [
+    { label: 'Download PDF', icon: <Download size={16} />, onSelect: () => { void pdf(x) } },
+    { label: 'Download CSV', icon: <FileSpreadsheet size={16} />, onSelect: () => csv(x) },
+    'sep',
+    { label: 'Email to Lena Vogt', icon: <Mail size={16} />, onSelect: () => { void email(x) } },
+  ]
 
   return (
-    <Shell>
+    <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Billing</h1></div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-2.5-1.6-2 1.6-1.5-1.2-1.5 1.2-2-1.6L6 20.5z" /><path d="M9 8.5h6M9 12h6" /></svg>Import $0.21/kWh · Export $0.07/kWh</span>
@@ -90,33 +148,37 @@ export default function Billing() {
         <section className="card stat" aria-label="Saved in December">
           <span className="ct">Saved in December</span>
           <span className="cs">1–12 Dec, solar used plus export credit</span>
-          <div style={statBody}>
-            <span className="big">$1,379</span>
+          <div style={statBody}>{!ready ? <><Sk h={40} w="62%" /><Sk h={14} w="80%" style={{ marginTop: 14 }} /></> : <>
+            <span className="big"><CountUp value={1379} prefix="$" /></span>
             <div style={statRow}><span className="dup"><Trend sw="2.2" d={UP} /></span><span style={statNote}>On track for about $3,890</span></div>
+</>}
           </div>
         </section>
         <section className="card stat" aria-label="Saved in 2026">
           <span className="ct">Saved in 2026</span>
           <span className="cs">January to today</span>
-          <div style={statBody}>
-            <span className="big">$35,882</span>
+          <div style={statBody}>{!ready ? <><Sk h={40} w="62%" /><Sk h={14} w="80%" style={{ marginTop: 14 }} /></> : <>
+            <span className="big"><CountUp value={35882} prefix="$" /></span>
             <div style={statRow}><span className="dup"><Trend sw="2.2" d={UP} /></span><span className="pct">+3%</span><span style={statNote}>vs same point in 2025</span></div>
+</>}
           </div>
         </section>
         <section className="card stat" aria-label="Grid bill so far">
           <span className="ct">Grid bill so far</span>
           <span className="cs">December statement, still open</span>
-          <div style={statBody}>
-            <span className="big">$606</span>
+          <div style={statBody}>{!ready ? <><Sk h={40} w="62%" /><Sk h={14} w="80%" style={{ marginTop: 14 }} /></> : <>
+            <span className="big"><CountUp value={606} prefix="$" /></span>
             <div style={statRow}><span className="mini">Open</span><span style={statNote}>2,950 kWh, less $14 credit</span></div>
+</>}
           </div>
         </section>
         <section className="card stat" aria-label="Lifetime savings">
           <span className="ct">Lifetime savings</span>
           <span className="cs">Since March 2022</span>
-          <div style={statBody}>
-            <span className="big">$180,882</span>
+          <div style={statBody}>{!ready ? <><Sk h={40} w="62%" /><Sk h={14} w="80%" style={{ marginTop: 14 }} /></> : <>
+            <span className="big"><CountUp value={180882} prefix="$" /></span>
             <div style={statRow}><span className="dup"><Trend sw="2.4" d={CHECK} /></span><span style={statNote}>Paid back in August 2026</span></div>
+</>}
           </div>
         </section>
       </div>
@@ -130,6 +192,7 @@ export default function Billing() {
             </div>
             <span className="mini">2026</span>
           </div>
+          {!ready ? <CardSkeleton chart={272} rows={1} /> : <>
           <div style={{ overflowX: 'auto', marginTop: 16 }}>
             <div style={{ display: 'flex', gap: 12, minWidth: 600 }}>
               <div style={{ position: 'relative', width: 52, flex: 'none', height: 272 }}>
@@ -144,11 +207,12 @@ export default function Billing() {
                   <span className="gl" style={{ bottom: 0 }}></span><span className="gl" style={{ bottom: 50 }}></span><span className="gl" style={{ bottom: 100 }}></span><span className="gl" style={{ bottom: 150 }}></span><span className="gl" style={{ bottom: 200 }}></span>
                 </div>
                 <div style={{ position: 'relative', display: 'flex' }}>
-                  {mcols.map((c) => (
-                    <button key={c.lab} className={c.cls} onClick={c.pick} aria-pressed={c.sel} aria-label={c.aria}>
+                  {mcols.map((c, ci) => (
+                    <button key={c.lab} className={c.cls} onClick={c.pick} aria-pressed={c.sel} aria-label={c.aria}
+                      onMouseEnter={() => setHover(ci)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(ci)} onBlur={() => setHover(null)}>
                       <span className="plot" style={{ display: 'block', height: 272 }}>
-                        <span className="mstack">{c.blocks.map((b, k) => <span key={k} className={b.cls} style={{ height: b.h }}></span>)}</span>
-                        {c.sel && <span className={c.tipCls} style={{ bottom: c.tipB }}>{c.tip}<small>{c.tipSub}</small></span>}
+                        <span className="mstack">{c.blocks.map((b, k) => <span key={k} className={b.cls + ' hx-grow-y'} style={{ height: b.h, '--k': ci + k } as CSSProperties}></span>)}</span>
+                        {ci === shown && <span className={c.tipCls} style={{ bottom: c.tipB }}>{c.tip}<small>{c.tipSub}</small></span>}
                       </span>
                       <span className="xl">{c.lab}</span>
                     </button>
@@ -164,21 +228,22 @@ export default function Billing() {
             <span className="lg"><span className="sw" style={{ background: '#0A0A0A' }}></span>Selected month</span>
           </div>
           <div className="fs" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginTop: 18 }}>
-            {facts.map((f) => <div className="fc" key={f.l}><div className="fl">{f.l}</div><div className="fv">{f.v}</div></div>)}
+            {facts.map((f) => <div className="fc" key={f.l}><div className="fl">{f.l}</div><div key={month} className={picked ? 'fv hx-flash' : 'fv'}>{f.v}</div></div>)}
           </div>
+          </>}
         </section>
 
         <section className="card" aria-label="Payback" style={{ flex: '1 1 380px', display: 'flex', flexDirection: 'column' }}>
           <div className="ct">Payback</div>
           <div className="cs">Lifetime savings against what the system cost</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big">108<span className="unit">%</span></span>
+            <span className="big"><CountUp value={108} /><span className="unit">%</span></span>
             <span style={{ fontSize: 14.5, color: '#4D4D4D', lineHeight: 1.4 }}>of the system cost<br />recovered</span>
           </div>
           <div style={{ marginTop: 22 }}>
             <div className="sbar" role="img" aria-label="$168,000 cost recovered, plus $12,882 ahead">
-              <span className="sseg" style={{ flex: '168 1 0', background: '#0A0A0A' }}></span>
-              <span className="sseg" style={{ flex: '12.9 1 0', background: '#1FE88A' }}></span>
+              <span className="sseg hx-grow-x" style={{ flex: '168 1 0', background: '#0A0A0A', '--k': 0 } as CSSProperties}></span>
+              <span className="sseg hx-grow-x" style={{ flex: '12.9 1 0', background: '#1FE88A', '--k': 9 } as CSSProperties}></span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#6B6B6B', marginTop: 8 }}><span>Mar 2022</span><span>Paid back Aug 2026</span></div>
           </div>
@@ -199,37 +264,60 @@ export default function Billing() {
             <div className="cs">Grid imports and export credits from your utility, by month</div>
           </div>
         </div>
+        {!ready ? <CardSkeleton rows={5} /> : <>
+        <div className="bl-bar">
+          <Seg label="Statement status" value={filter} onChange={setFilter} options={FILTERS} />
+          <div style={{ flex: 1 }} />
+          <label className="srch" style={{ width: 320, maxWidth: '100%' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C5C5C" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+            <input type="search" placeholder="Find a period, e.g. Oct" aria-label="Find a statement period" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+        {rows.length === 0 ? (
+          <Empty icon={<SearchX size={22} />} title="No statements match" body="Nothing for that period and status. Statements run from June 2026." action={<button type="button" className="btn2" onClick={clear}>Clear filters</button>} />
+        ) : (
         <div style={{ overflowX: 'auto', marginTop: 12 }}>
           <table className="t" style={{ minWidth: 960 }}>
             <thead>
               <tr>
-                <th scope="col" style={{ width: '14%' }}>Period</th>
-                <th scope="col" style={{ width: '12%' }}>Imported</th>
-                <th scope="col" style={{ width: '11%' }}>Charges</th>
-                <th scope="col" style={{ width: '12%' }}>Exported</th>
-                <th scope="col" style={{ width: '10%' }}>Credit</th>
-                <th scope="col" style={{ width: '11%' }}>Net</th>
+                {COLS.map((c) => (
+                  <th key={c.key} scope="col" style={{ width: c.w }} aria-sort={sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+                    <button type="button" className="bl-sort" onClick={() => sortBy(c.key)}>{c.label}{sort.key === c.key && (sort.dir === 1 ? <ArrowUp size={14} /> : <ArrowDown size={14} />)}</button>
+                  </th>
+                ))}
                 <th scope="col" style={{ width: '17%' }}>Status</th>
-                <th scope="col" style={{ width: '13%' }}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Download</span></th>
+                <th scope="col" style={{ width: '17%' }}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Actions</span></th>
               </tr>
             </thead>
             <tbody>
-              {stmts.map((r) => (
-                <tr key={r.period}>
-                  <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>{r.period}</div><div className="sub2">{r.sub}</div></th>
-                  <td>{r.imp} kWh</td>
-                  <td>{r.chg}</td>
-                  <td>{r.exp} kWh</td>
-                  <td style={{ color: '#15803D' }}>−{r.cr}</td>
-                  <td style={{ fontWeight: 500 }}>{r.net}</td>
-                  <td><span className={r.stCls}>{r.status}</span></td>
-                  <td style={{ textAlign: 'right', paddingRight: 0 }}>{r.canDl && <button className={r.dlCls} onClick={r.dl} aria-label={`Download ${r.period} statement as PDF`}>{r.dlLabel}</button>}</td>
-                </tr>
-              ))}
+              {rows.map((x) => {
+                const r = x.r
+                const name = file(x.ym, 'pdf')
+                const working = pending && busy === name
+                return (
+                  <tr key={r[0]}>
+                    <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>{r[0]}</div><div className="sub2">{r[1]}</div></th>
+                    <td>{num(r[2])} kWh</td>
+                    <td>{money(r[3])}</td>
+                    <td>{num(r[4])} kWh</td>
+                    <td style={{ color: '#15803D' }}>−{money(r[5])}</td>
+                    <td style={{ fontWeight: 500 }}>{money(x.net)}</td>
+                    <td><span className={x.open ? 'chip cgy' : 'chip cg'}>{x.open ? 'Open · closes 31 Dec' : r[6]}</span></td>
+                    <td style={{ textAlign: 'right', paddingRight: 0 }}>
+                      <span className="bl-act">
+                        {!x.open && <button className="pg" onClick={() => { void pdf(x) }} disabled={pending} aria-label={`Download ${r[0]} statement as PDF`}>{working ? <><Loader2 size={14} className="hx-spin" />Preparing…</> : dl[x.i] ? 'Downloaded' : 'Download PDF'}</button>}
+                        <Menu items={menu(x)} label={`Actions for ${r[0]} statement`} />
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
+        )}
+        </>}
       </section>
-    </Shell>
+    </>
   )
 }

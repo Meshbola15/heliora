@@ -1,0 +1,4 @@
+/* Overview — line charts draw in. */
+.ov-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: ov-draw 1.4s var(--hx-ease) 0.3s both; }
+@keyframes ov-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.ov-fade { animation: hx-fade 700ms ease-out 1.2s both; }

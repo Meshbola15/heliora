@@ -1,10 +1,19 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import Shell from '../components/Shell'
+import { useState, type CSSProperties } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowDown, ArrowUp, CalendarClock, Download, LayoutGrid, Loader2, SearchX } from 'lucide-react'
+import './Production.css'
+import { CardSkeleton, Empty, Sk } from '../ui/Layout'
+import CountUp from '../ui/CountUp'
+import Seg from '../ui/Seg'
+import Menu from '../ui/Menu'
+import type { MenuEntry } from '../ui/Menu'
+import { usePageReady, usePending, failOnce } from '../ui/hooks'
+import { CLEANING_DAY, SOILED, useApp } from '../state/context'
+import { CONTRACTOR, ME } from '../data/org'
 
 type DayRow = [number, number, number, string, string, string, string]
 type MonthRow = [string, string, number, number, number, number, number]
-type Seg = { cls: string; h: number }
+type Blk = { cls: string; h: number }
 type Period = 'day' | 'month'
 
 const DAYS: DayRow[] = [
@@ -36,40 +45,109 @@ const DEC_FORECAST = 18.9
 const KPX = 240 / 700
 
 function money(n: number): string { return '$' + n.toLocaleString('en-US') }
-function segsFor(H: number, cls: string): Seg[] {
+function segsFor(H: number, cls: string): Blk[] {
   const n = Math.max(2, Math.round((H + 4) / 58))
   const ph = Number(((H - 4 * (n - 1)) / n).toFixed(1))
-  const out: Seg[] = []
+  const out: Blk[] = []
   for (let k = 0; k < n; k++) out.push({ cls, h: ph })
   return out
 }
 
 type DCol = {
-  cls: string; sel: boolean; lab: string; segs: Seg[]; dip: boolean; showDip: boolean
+  cls: string; sel: boolean; lab: string; segs: Blk[]; dip: boolean; showDip: boolean
   dipLab: string; dipLong: string; chipB: number; tipB: number; tipSpan: string; tipVal: string
   tipCls: string; aria: string
 }
 type MCol = {
-  cls: string; sel: boolean; lab: string; blocks: Seg[]; tipB: number; tipCls: string
+  cls: string; sel: boolean; lab: string; blocks: Blk[]; tipB: number; tipCls: string
   tip: string; tipSub: string; aria: string
 }
 
 const INVERTER_TH: React.CSSProperties = { fontWeight: 500, color: '#0A0A0A', fontSize: 15 }
 const FOOT_TD: React.CSSProperties = { fontWeight: 500, height: 56 }
 
+const k = (n: number) => ({ '--k': n }) as CSSProperties
+
+type Inv = { id: string; sub: string; first: string; now: number; today: number; dec: number; pr: number }
+const INVS: Inv[] = [
+  { id: 'INV-A', sub: 'S-01 – S-03 · South', first: 'S-01', now: 22.5, today: 94.5, dec: 1729, pr: 83 },
+  { id: 'INV-B', sub: 'S-04 – S-06 · South, West', first: 'S-04', now: 22.4, today: 94.4, dec: 1727, pr: 83 },
+  { id: 'INV-C', sub: 'S-07 – S-09 · Annex, East', first: 'S-07', now: 19.0, today: 79.7, dec: 1465, pr: 71 },
+  { id: 'INV-D', sub: 'S-10 – S-12 · West', first: 'S-10', now: 22.5, today: 95.4, dec: 1735, pr: 83 },
+]
+type SortKey = 'id' | 'now' | 'today' | 'dec' | 'pr'
+const COLS: { key: SortKey; label: string; w: string }[] = [
+  { key: 'id', label: 'Inverter', w: '22%' },
+  { key: 'now', label: 'Output now', w: '13%' },
+  { key: 'today', label: 'Today', w: '13%' },
+  { key: 'dec', label: 'December', w: '14%' },
+  { key: 'pr', label: 'PR', w: '7%' },
+]
+
+type Loss = { id: string; label: string; v: number; w: string; color: string; red?: boolean; why: string }
+const LOSSES: Loss[] = [
+  { id: 'weather', label: 'Weather', v: 1140, w: '100%', color: '#BDBDBD', why: 'cloud and rain on 4, 8, 9 and 12 Dec held irradiance below the clear-sky reference. Every string drops together, so there is nothing to fix.' },
+  { id: 'heat', label: 'Heat', v: 420, w: '37%', color: '#BDBDBD', why: 'panel output falls as cell temperature rises on warm afternoons. It is a property of the modules, not a fault, and cannot be acted on.' },
+  { id: 'soiling', label: 'Soiling, 2 strings', v: 310, w: '27%', color: '#E5484D', red: true, why: 'soiling is the only loss here you can act on. Cleaning S-07 and S-08 should win back about 26 kWh a day.' },
+  { id: 'inverters', label: 'Inverters, cabling', v: 190, w: '17%', color: '#BDBDBD', why: 'conversion and DC cable losses across the four 30 kW inverters. They sit within the normal range and need no action.' },
+  { id: 'curtail', label: 'Curtailment', v: 0, w: '0%', color: '#BDBDBD', why: 'the grid connection never capped export this month, so no output was held back.' },
+]
+const LOSS_TOTAL = 2060
+
 export default function Production() {
+  const ready = usePageReady('production')
+  const navigate = useNavigate()
+  const { booked, book, unbook, toast } = useApp()
   const [period, setPeriod] = useState<Period>('day')
   const [day, setDay] = useState(11)
   const [month, setMonth] = useState(11)
+  const [hov, setHov] = useState<number | null>(null)
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null)
+  const [cause, setCause] = useState('soiling')
+  const [scheduled, setScheduled] = useState<Record<string, true>>({})
+  const [exportingId, setExportingId] = useState<string | null>(null)
+  const [exporting, runExport] = usePending()
+  const [booking, runBook] = usePending()
 
   const isDay = period === 'day'
+  const cleaned = SOILED.every((s) => booked[s])
+
+  const bookCleaning = () => {
+    runBook({ fail: failOnce('clearfield-schedule') }).then(() => {
+      book([...SOILED])
+      toast({ title: 'Cleaning booked for S-07 and S-08', sub: CLEANING_DAY + ' · ' + CONTRACTOR.company, tone: 'success', action: { label: 'Undo', run: () => unbook([...SOILED]) } })
+    }).catch(() => {
+      toast({ title: "Clearfield's scheduling system didn't respond", sub: 'Nothing was booked.', tone: 'error', action: { label: 'Try again', run: bookCleaning } })
+    })
+  }
+
+  const exportLog = (id: string) => {
+    const name = 'Northvale-WGD-' + id + '-log-2026-12.csv'
+    setExportingId(id)
+    runExport({ ms: 1100 }).then(() => {
+      setExportingId(null)
+      toast({ title: 'Log exported', sub: name, tone: 'success' })
+    })
+  }
+
+  const schedule = (id: string) => {
+    setScheduled((s) => ({ ...s, [id]: true }))
+    toast({
+      title: 'Inspection scheduled for ' + id, sub: 'Tue 15 Dec · ' + CONTRACTOR.tech + ', ' + CONTRACTOR.company, tone: 'success',
+      action: { label: 'Undo', run: () => setScheduled((s) => { const n = { ...s }; delete n[id]; return n }) },
+    })
+  }
+  const cancelInspection = (id: string) => {
+    setScheduled((s) => { const n = { ...s }; delete n[id]; return n })
+    toast({ title: 'Inspection cancelled for ' + id, tone: 'info' })
+  }
 
   const dcols: DCol[] = []
   for (let i = 0; i < 31; i++) {
     const d = i + 1
     const sel = day === i
     const cls = sel ? 'qs k' : 'qs g'
-    let segs: Seg[]
+    let segs: Blk[]
     let top: number
     let dip = false
     let dipPct = 0
@@ -103,7 +181,7 @@ export default function Production() {
     }
     dcols.push({
       cls: sel ? 'col on' : 'col', sel, lab: String(d), segs,
-      dip, showDip: dip && !sel, dipLab: '−' + dipPct + '%', dipLong: dipPct + '% below forecast',
+      dip, showDip: dip, dipLab: '−' + dipPct + '%', dipLong: dipPct + '% below forecast',
       chipB: top + 10, tipB: Math.max(top - 64, 16),
       tipSpan: span, tipVal: val, tipCls: i >= 26 ? 'tip2 l' : 'tip2 r',
       aria: span + ', ' + val + (dip ? ', ' + dipPct + ' percent below forecast' : ''),
@@ -114,11 +192,11 @@ export default function Production() {
     const sel = month === i
     const isDec = i === 11
     const showEx = m[4] >= 0.5
-    const blocks: Seg[] = [{ cls: 'mb ' + (sel ? 'mk' : 'mg'), h: Math.round((showEx ? m[3] : m[2]) * 12) }]
+    const blocks: Blk[] = [{ cls: 'mb ' + (sel ? 'mk' : 'mg'), h: Math.round((showEx ? m[3] : m[2]) * 12) }]
     if (showEx) blocks.push({ cls: 'mb mg2', h: Math.max(10, Math.round(m[4] * 12) - 4) })
     if (isDec) blocks.push({ cls: 'mb ' + (sel ? 'mhk' : 'mh'), h: Math.round((DEC_FORECAST - m[2]) * 12) - 4 })
     let top = 0
-    blocks.forEach((bk, k) => { top += bk.h + (k ? 4 : 0) })
+    blocks.forEach((bk, kk) => { top += bk.h + (kk ? 4 : 0) })
     return {
       cls: sel ? 'col on' : 'col', sel, lab: m[0], blocks,
       tipB: top + 10, tipCls: i >= 10 ? 'tip tr' : 'tip', tip: m[2] + ' MWh',
@@ -171,15 +249,33 @@ export default function Production() {
       : (m[6] >= 82 ? 'A strong month: long days and little cloud.' : 'Shorter, cloudier days. The ratio dips with heat and rain, not with equipment.')
   }
 
-  const periods: { id: Period; label: string }[] = [
-    { id: 'day', label: 'Days · December' },
-    { id: 'month', label: 'Months · 2026' },
+  const periods: { value: Period; label: string }[] = [
+    { value: 'day', label: 'Days · December' },
+    { value: 'month', label: 'Months · 2026' },
   ]
   const chartTitle = isDay ? 'Yield by day' : 'Yield by month'
   const chartSub = isDay ? 'December. Pick a day for its weather and peak.' : '2026. Hatched: forecast for the rest of December.'
+  const shown = hov ?? (isDay ? day : month)
+  const colEvents = (i: number) => ({
+    onMouseEnter: () => setHov(i), onMouseLeave: () => setHov(null),
+    onFocus: () => setHov(i), onBlur: () => setHov(null),
+  })
+
+  const rows = INVS.slice()
+  if (sort) {
+    const { key, dir } = sort
+    rows.sort((a, b) => {
+      const r = key === 'id' ? a.id.localeCompare(b.id) : a[key] - b[key]
+      return dir === 'asc' ? r : -r
+    })
+  }
+  const toggleSort = (key: SortKey) => setSort((s) => (s && s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'id' ? 'asc' : 'desc' }))
+
+  const loss = LOSSES.find((l) => l.id === cause) ?? LOSSES[2]
+  const sk = <div style={{ marginTop: 'auto', paddingTop: 18 }}><Sk w={110} h={36} /><Sk w="70%" h={14} style={{ marginTop: 14 }} /></div>
 
   return (
-    <Shell>
+    <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Production</h1></div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>Westgate Depot · 120 kWp</span>
@@ -189,34 +285,42 @@ export default function Production() {
         <section className="card stat" aria-label="December so far">
           <span className="ct">December so far</span>
           <span className="cs">1–12 Dec, today until 13:40</span>
+          {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">6.7<span className="unit">MWh</span></span>
+            <span className="big"><CountUp value={6.7} decimals={1} /><span className="unit">MWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8l5.5 6 3.5-3.5L19 16M19 16h-4.5M19 16v-4.5" /></svg></span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 7.3 MWh forecast</span></div>
           </div>
+          )}
         </section>
         <section className="card stat" aria-label="Performance ratio">
           <span className="ct">Performance ratio</span>
           <span className="cs">December, all strings</span>
+          {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">80<span className="unit">%</span></span>
+            <span className="big"><CountUp value={80} /><span className="unit">%</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>On target · 83% without INV-C</span></div>
           </div>
+          )}
         </section>
         <section className="card stat" aria-label="Peak power today">
           <span className="ct">Peak power today</span>
           <span className="cs">Highest 1-minute reading</span>
+          {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">90.2<span className="unit">kW</span></span>
+            <span className="big"><CountUp value={90.2} decimals={1} /><span className="unit">kW</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="mini">12:24</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>75% of 120 kWp</span></div>
           </div>
+          )}
         </section>
         <section className="card stat" aria-label="Specific yield 2026">
           <span className="ct">Specific yield</span>
           <span className="cs">2026 so far, per kWp installed</span>
+          {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big">1,488<span className="unit">kWh/kWp</span></span>
+            <span className="big"><CountUp value={1488} /><span className="unit">kWh/kWp</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 16l5.5-6 3.5 3.5L19 8M19 8h-4.5M19 8v4.5" /></svg></span><span className="pct">+4%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 1,431 in 2025</span></div>
           </div>
+          )}
         </section>
       </div>
 
@@ -226,13 +330,12 @@ export default function Production() {
             <div className="ct">{chartTitle}</div>
             <div className="cs">{chartSub}</div>
           </div>
-          <div className="seg" role="tablist" aria-label="Period">
-            {periods.map((p) => (
-              <button key={p.id} role="tab" className={period === p.id ? 'segb on' : 'segb'} aria-selected={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>
-            ))}
-          </div>
+          <Seg options={periods} value={period} onChange={(p) => { setPeriod(p); setHov(null) }} label="Period" />
         </div>
 
+        {!ready ? <CardSkeleton rows={2} chart={300} /> : (
+        <>
+        <div key={period} className="pr-fade">
         {isDay && (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', marginTop: 14 }}>
@@ -257,11 +360,11 @@ export default function Production() {
                   </div>
                   <div style={{ position: 'relative', display: 'flex' }}>
                     {dcols.map((c, i) => (
-                      <button key={c.lab} className={c.cls} onClick={() => setDay(i)} aria-pressed={c.sel} aria-label={c.aria} title={c.aria}>
+                      <button key={c.lab} className={c.cls} onClick={() => setDay(i)} aria-pressed={c.sel} aria-label={c.aria} {...colEvents(i)}>
                         <span className="plot" style={{ display: 'block', height: 300 }}>
-                          <span className="qrow" style={{ justifyContent: 'center', padding: 0 }}><span className="q w10">{c.segs.map((sg, k) => (<span key={k} className={sg.cls} style={{ height: sg.h + 'px' }} />))}</span></span>
-                          {c.showDip && <span className="dipc" style={{ bottom: c.chipB }}>{c.dipLab}</span>}
-                          {c.sel && <span className={c.tipCls} style={{ bottom: c.tipB }}><small>{c.tipSpan}</small>{c.tipVal}{c.dip && <em>{c.dipLong}</em>}</span>}
+                          <span className="qrow" style={{ justifyContent: 'center', padding: 0 }}><span className="q w10 hx-grow-y" style={k(i)}>{c.segs.map((sg, kk) => (<span key={kk} className={sg.cls} style={{ height: sg.h + 'px' }} />))}</span></span>
+                          {c.showDip && shown !== i && <span className="dipc hx-pop-in" style={{ bottom: c.chipB, ...k(i) }}>{c.dipLab}</span>}
+                          {shown === i && <span className={c.tipCls + ' pr-tipin'} style={{ bottom: c.tipB }}><small>{c.tipSpan}</small>{c.tipVal}{c.dip && <em>{c.dipLong}</em>}</span>}
                         </span>
                         <span className="xl">{c.lab}</span>
                       </button>
@@ -297,10 +400,10 @@ export default function Production() {
                   </div>
                   <div style={{ position: 'relative', display: 'flex' }}>
                     {mcols.map((m, i) => (
-                      <button key={m.lab} className={m.cls} onClick={() => setMonth(i)} aria-pressed={m.sel} aria-label={m.aria}>
+                      <button key={m.lab} className={m.cls} onClick={() => setMonth(i)} aria-pressed={m.sel} aria-label={m.aria} {...colEvents(i)}>
                         <span className="plot" style={{ display: 'block', height: 300 }}>
-                          <span className="mstack" style={{ width: 44, marginLeft: -22 }}>{m.blocks.map((b, k) => (<span key={k} className={b.cls} style={{ height: b.h + 'px' }} />))}</span>
-                          {m.sel && <span className={m.tipCls} style={{ bottom: m.tipB }}>{m.tip}<small>{m.tipSub}</small></span>}
+                          <span className="mstack hx-grow-y" style={{ width: 44, marginLeft: -22, ...k(i * 2) }}>{m.blocks.map((b, kk) => (<span key={kk} className={b.cls} style={{ height: b.h + 'px' }} />))}</span>
+                          {shown === i && <span className={m.tipCls + ' pr-tipin'} style={{ bottom: m.tipB }}>{m.tip}<small>{m.tipSub}</small></span>}
                         </span>
                         <span className="xl">{m.lab}</span>
                       </button>
@@ -311,62 +414,73 @@ export default function Production() {
             </div>
           </>
         )}
+        </div>
 
         <div className="fs" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', marginTop: 20 }}>
-          {facts.map((f) => (<div key={f.l} className="fc"><div className="fl">{f.l}</div><div className="fv">{f.v}</div></div>))}
+          {facts.map((f) => (<div key={f.l} className="fc"><div className="fl">{f.l}</div><div key={f.v} className="fv hx-flash">{f.v}</div></div>))}
         </div>
-        <p className="why"><b>Why:</b> {why}</p>
+        <p key={why} className="why hx-flash"><b>Why:</b> {why}</p>
+        </>
+        )}
       </section>
 
       <div className="hrow">
         <section className="card" aria-label="By inverter" style={{ flex: '1.55 1 620px' }}>
           <div className="ct">By inverter</div>
-          <div className="cs">Four 30 kW inverters, three strings each. Performance ratio is for December.</div>
+          <div className="cs">Four 30 kW inverters, three strings each. Performance ratio is for December. Updated 13:40.</div>
+          {!ready ? <CardSkeleton rows={5} /> : (
           <div style={{ overflowX: 'auto', marginTop: 12 }}>
-            <table className="t" style={{ minWidth: 640 }}>
+            <table className="t" style={{ minWidth: 700 }}>
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: '27%' }}>Inverter</th>
-                  <th scope="col" style={{ width: '14%' }}>Output now</th>
-                  <th scope="col" style={{ width: '14%' }}>Today</th>
-                  <th scope="col" style={{ width: '15%' }}>December</th>
-                  <th scope="col" style={{ width: '9%' }}>PR</th>
-                  <th scope="col" style={{ width: '21%' }}>Status</th>
+                  {COLS.map((c) => {
+                    const on = sort?.key === c.key
+                    return (
+                      <th key={c.key} scope="col" style={{ width: c.w }} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                        <button type="button" className={on ? 'pr-sort on' : 'pr-sort'} onClick={() => toggleSort(c.key)}>
+                          {c.label}{on && (sort.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
+                        </button>
+                      </th>
+                    )
+                  })}
+                  <th scope="col" style={{ width: '22%' }}>Status</th>
+                  <th scope="col" style={{ width: '9%' }} aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <th scope="row"><div style={INVERTER_TH}>INV-A</div><div className="sub2">S-01 – S-03 · South</div></th>
-                  <td>22.5 kW</td>
-                  <td>94.5 kWh</td>
-                  <td>1,729 kWh</td>
-                  <td>83%</td>
-                  <td><span className="chip cn"><span className="ldot" />Normal</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><div style={INVERTER_TH}>INV-B</div><div className="sub2">S-04 – S-06 · South, West</div></th>
-                  <td>22.4 kW</td>
-                  <td>94.4 kWh</td>
-                  <td>1,727 kWh</td>
-                  <td>83%</td>
-                  <td><span className="chip cn"><span className="ldot" />Normal</span></td>
-                </tr>
-                <tr>
-                  <th scope="row"><div style={INVERTER_TH}>INV-C</div><div className="sub2">S-07 – S-09 · Annex, East</div></th>
-                  <td>19.0 kW</td>
-                  <td>79.7 kWh</td>
-                  <td>1,465 kWh</td>
-                  <td style={{ color: '#C62533' }}>71%</td>
-                  <td><Link className="chip cp" to="/strings">2 strings soiled</Link></td>
-                </tr>
-                <tr>
-                  <th scope="row"><div style={INVERTER_TH}>INV-D</div><div className="sub2">S-10 – S-12 · West</div></th>
-                  <td>22.5 kW</td>
-                  <td>95.4 kWh</td>
-                  <td>1,735 kWh</td>
-                  <td>83%</td>
-                  <td><span className="chip cn"><span className="ldot" />Normal</span></td>
-                </tr>
+                {rows.map((r) => {
+                  const soiled = r.id === 'INV-C'
+                  const sched = !!scheduled[r.id]
+                  const items: MenuEntry[] = [
+                    { label: 'View strings', icon: <LayoutGrid size={16} />, onSelect: () => navigate('/strings?s=' + r.first, { viewTransition: true }) },
+                    { label: 'Export log CSV', icon: <Download size={16} />, onSelect: () => exportLog(r.id), disabled: exporting },
+                    'sep',
+                    sched
+                      ? { label: 'Cancel inspection', icon: <CalendarClock size={16} />, onSelect: () => cancelInspection(r.id), danger: true }
+                      : { label: 'Schedule inspection', icon: <CalendarClock size={16} />, onSelect: () => schedule(r.id) },
+                  ]
+                  return (
+                    <tr key={r.id}>
+                      <th scope="row"><div style={INVERTER_TH}>{r.id}</div><div className="sub2">{r.sub}{sched && ' · Inspection Tue 15 Dec'}</div></th>
+                      <td>{r.now.toFixed(1)} kW</td>
+                      <td>{r.today.toFixed(1)} kWh</td>
+                      <td>{r.dec.toLocaleString('en-US')} kWh</td>
+                      <td style={soiled ? { color: '#C62533' } : undefined}>{r.pr}%</td>
+                      <td>
+                        {soiled
+                          ? (cleaned
+                            ? <Link className="chip cg" to="/strings?s=S-07">Cleaning booked</Link>
+                            : <Link className="chip cp" to="/strings?s=S-07">2 strings soiled</Link>)
+                          : <span className="chip cn"><span className="ldot" />Normal</span>}
+                      </td>
+                      <td style={{ textAlign: 'right', paddingRight: 4 }}>
+                        {exporting && exportingId === r.id
+                          ? <span className="hx-dots" role="status" aria-label={'Exporting log for ' + r.id}><Loader2 size={16} className="hx-spin" /></span>
+                          : <Menu items={items} label={'Actions for ' + r.id} />}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
               <tfoot>
                 <tr>
@@ -376,30 +490,52 @@ export default function Production() {
                   <td style={FOOT_TD}>6,656 kWh</td>
                   <td style={FOOT_TD}>80%</td>
                   <td style={{ height: 56 }}><br /></td>
+                  <td style={{ height: 56 }}><br /></td>
                 </tr>
               </tfoot>
             </table>
+            {rows.length === 0 && <Empty icon={<SearchX size={20} />} title="No inverters" />}
           </div>
+          )}
         </section>
 
         <section className="card" aria-label="Output lost in December" style={{ flex: '1 1 400px', display: 'flex', flexDirection: 'column' }}>
           <div className="ct">Output lost in December</div>
           <div className="cs">Against what the panels could make in clear, cool conditions</div>
+          {!ready ? <CardSkeleton rows={6} /> : (
+          <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big">2,060<span className="unit">kWh</span></span>
+            <span className="big"><CountUp value={LOSS_TOTAL} /><span className="unit">kWh</span></span>
             <span className="mini">about $430 at $0.21/kWh</span>
           </div>
           <div style={{ marginTop: 14 }}>
-            <div className="lrow2"><span>Weather</span><span className="track"><span style={{ width: '100%', background: '#BDBDBD' }} /></span><span className="v">1,140 kWh</span></div>
-            <div className="lrow2"><span>Heat</span><span className="track"><span style={{ width: '37%', background: '#BDBDBD' }} /></span><span className="v">420 kWh</span></div>
-            <div className="lrow2"><span style={{ color: '#C62533' }}>Soiling, 2 strings</span><span className="track"><span style={{ width: '27%', background: '#E5484D' }} /></span><span className="v" style={{ color: '#C62533' }}>310 kWh</span></div>
-            <div className="lrow2"><span>Inverters, cabling</span><span className="track"><span style={{ width: '17%', background: '#BDBDBD' }} /></span><span className="v">190 kWh</span></div>
-            <div className="lrow2"><span>Curtailment</span><span className="track"><span style={{ width: '0%', background: '#BDBDBD' }} /></span><span className="v">0 kWh</span></div>
+            {LOSSES.map((l, i) => (
+              <button key={l.id} type="button" className="lrow2 pr-lrow" aria-pressed={cause === l.id} onClick={() => setCause(l.id)}>
+                <span style={l.red ? { color: '#C62533' } : undefined}>{l.label}</span>
+                <span className="track pr-track"><span className="hx-grow-x" style={{ width: l.w, background: l.color, ...k(i) }} /></span>
+                <span className="v" style={l.red ? { color: '#C62533' } : undefined}>{l.v.toLocaleString('en-US')} kWh</span>
+              </button>
+            ))}
           </div>
-          <p className="why" style={{ marginTop: 'auto', paddingTop: 16 }}><b>Why:</b> soiling is the only loss here you can act on. Cleaning S-07 and S-08 should win back about 26 kWh a day.</p>
-          <div style={{ paddingTop: 14 }}><Link className="btn2" to="/strings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-9.6z" /></svg>Book cleaning on Strings</Link></div>
+          <p key={loss.id} className="why hx-flash" style={{ marginTop: 'auto', paddingTop: 16 }}><b>Why:</b> {loss.why}{' '}<span className="pr-note">{Math.round((loss.v / LOSS_TOTAL) * 100)}% of the total.</span></p>
+          <div style={{ paddingTop: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            {cleaned ? (
+              <>
+                <span className="chip cg"><span className="ldot" />Cleaning booked · {CLEANING_DAY}</span>
+                <button type="button" className="lnk" onClick={() => { unbook([...SOILED]); toast({ title: 'Cleaning booking cancelled', sub: 'S-07 and S-08', tone: 'info', action: { label: 'Undo', run: () => book([...SOILED]) } }) }}>Cancel booking</button>
+                <span className="pr-note">{ME.name} · {CONTRACTOR.company}</span>
+              </>
+            ) : (
+              <button type="button" className="btn2" onClick={bookCleaning} disabled={booking} aria-busy={booking}>
+                {booking ? <Loader2 size={19} className="hx-spin" /> : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-9.6z" /></svg>}
+                {booking ? 'Booking…' : 'Book cleaning for ' + CLEANING_DAY}
+              </button>
+            )}
+          </div>
+          </>
+          )}
         </section>
       </div>
-    </Shell>
+    </>
   )
 }

@@ -1,5 +1,14 @@
-import { useState } from 'react'
-import Shell from '../components/Shell'
+import { useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Copy, FileDown, Loader2, Search, Sun } from 'lucide-react'
+import { useApp } from '../state/context'
+import Seg from '../ui/Seg'
+import Menu from '../ui/Menu'
+import CountUp from '../ui/CountUp'
+import { CardSkeleton, Empty } from '../ui/Layout'
+import { usePageReady, usePending, failOnce } from '../ui/hooks'
+import './Storage.css'
 
 const PAST = [-20, 0, 0, 0, 0, 0, 0, 0, 0, 7, 8, 6, 30]
 const PAST_IMPORT = [2, 22, 22, 22, 22, 22, 24, 21, 11, 0, 0, 0, 0]
@@ -56,10 +65,58 @@ function simulate(F: number): Sim {
 
 const BASE = simulate(40)
 
+
 interface Seg {
   cls: string
   h: string | number
 }
+
+interface SessionRec {
+  id: string
+  day: string
+  range: string
+  kind: 'charge' | 'discharge'
+  kwh: number
+  from: number
+  to: number
+  dur: string
+  use: string
+  date: string
+}
+
+const SESSIONS: SessionRec[] = [
+  { id: 'SES-1212-0920', day: 'Today', range: '09:20 – now', kind: 'charge', kwh: 71, from: 20, to: 56, dur: '4 h 20 min', use: 'Solar surplus', date: '2026-12-12' },
+  { id: 'SES-1212-0000', day: 'Today', range: '00:00 – 00:55', kind: 'discharge', kwh: -20, from: 30, to: 20, dur: '55 min', use: 'Site load', date: '2026-12-12' },
+  { id: 'SES-1211-1545', day: 'Fri 11 Dec', range: '15:45 – 23:59', kind: 'discharge', kwh: -122, from: 91, to: 30, dur: '8 h 14 min', use: 'Site load', date: '2026-12-11' },
+  { id: 'SES-1211-0905', day: 'Fri 11 Dec', range: '09:05 – 15:45', kind: 'charge', kwh: 142, from: 20, to: 91, dur: '6 h 40 min', use: 'Solar surplus', date: '2026-12-11' },
+  { id: 'SES-1210-1550', day: 'Thu 10 Dec', range: '15:50 – 21:05', kind: 'discharge', kwh: -138, from: 89, to: 20, dur: '5 h 15 min', use: 'Site load', date: '2026-12-10' },
+  { id: 'SES-1210-0910', day: 'Thu 10 Dec', range: '09:10 – 15:50', kind: 'charge', kwh: 138, from: 20, to: 89, dur: '6 h 40 min', use: 'Solar surplus', date: '2026-12-10' },
+]
+
+interface UnitRec {
+  id: string
+  rack: string
+  pct: number
+  stored: string
+  kw: number
+  temp: number
+  health: number
+  spread: number
+  cellMin: string
+  cellMax: string
+  balanced: string
+  chip: string
+  chipCls: string
+}
+
+const UNITS: UnitRec[] = [
+  { id: 'A', rack: 'Rack 1', pct: 57, stored: '28.4', kw: 7.6, temp: 23, health: 98, spread: 8, cellMin: '3.318', cellMax: '3.326', balanced: 'Tue 8 Dec, 02:10', chip: 'Normal', chipCls: 'chip cn' },
+  { id: 'B', rack: 'Rack 1', pct: 55, stored: '27.6', kw: 7.4, temp: 24, health: 97, spread: 11, cellMin: '3.316', cellMax: '3.327', balanced: 'Tue 8 Dec, 02:10', chip: 'Normal', chipCls: 'chip cn' },
+  { id: 'C', rack: 'Rack 2', pct: 56, stored: '27.9', kw: 7.6, temp: 22, health: 96, spread: 24, cellMin: '3.309', cellMax: '3.333', balanced: 'Sun 6 Dec, 01:45', chip: 'Balancing tonight', chipCls: 'chip cgy' },
+  { id: 'D', rack: 'Rack 2', pct: 54, stored: '27.1', kw: 7.4, temp: 23, health: 97, spread: 9, cellMin: '3.317', cellMax: '3.326', balanced: 'Tue 8 Dec, 02:10', chip: 'Normal', chipCls: 'chip cn' },
+]
+
+type Filter = 'all' | 'charge' | 'discharge'
 
 interface Col {
   h: number
@@ -71,17 +128,76 @@ interface Col {
   tipCls: string
   tipSpan: string
   tipVal: string
+  tipSub: string
   aria: string
 }
 
+const dchipUp = (
+  <span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"></path></svg></span>
+)
+const tick = (
+  <span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+)
+
+// Segment counts are fixed per column (from the 20% floor layout) so bars can animate their height.
+const SEG_N: number[] = (() => {
+  const s = simulate(40)
+  return s.end.map((lv, h) => {
+    const H = Math.max(8, Math.round((lv / CAP) * 100 * PXPCT))
+    return h > 13 && H > 30 ? Math.max(2, Math.round((H + 4) / 58)) : 1
+  })
+})()
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export default function Storage() {
-  const [floor, setFloor] = useState(20)
+  const ready = usePageReady('storage')
+  const { floor, setFloor, toast } = useApp()
+  const navigate = useNavigate()
   const [hour, setHour] = useState(13)
+  const [hov, setHov] = useState<number | null>(null)
+  const [flash, setFlash] = useState(0)
+  const [moved, setMoved] = useState(false)
+  const [unit, setUnit] = useState('C')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [, runExport] = usePending()
+  const plotRef = useRef<HTMLDivElement>(null)
 
   const F = (floor * CAP) / 100
   const sim = simulate(F)
   const nowLevel = 111
 
+  function pickHour(h: number) {
+    setHour(h)
+    setMoved(true)
+  }
+  function applyFloor(v: number) {
+    setFloor(v)
+    setMoved(true)
+    setFlash((n) => n + 1)
+  }
+  function changeFloor(v: number) {
+    if (v === floor) return
+    const prev = floor
+    applyFloor(v)
+    toast({
+      title: 'Reserve floor set to ' + v + '%',
+      sub: 'Holds ' + Math.round((v * CAP) / 100) + ' kWh in reserve (' + Math.abs(Math.round(((v - prev) * CAP) / 100)) + ' kWh ' + (v > prev ? 'more' : 'less') + ') · applies from 13:40',
+      tone: 'success',
+      action: { label: 'Undo', run: () => applyFloor(prev) },
+    })
+  }
+
+  const tipHour = hov ?? hour
   const cols: Col[] = []
   for (let h = 0; h < 24; h++) {
     const sel = hour === h
@@ -90,8 +206,8 @@ export default function Storage() {
     const H = Math.max(8, Math.round(pct * PXPCT))
     const cls = sel ? 'qs k' : 'qs g'
     let segs: Seg[]
-    if (h > 13 && H > 30) {
-      const n = Math.max(2, Math.round((H + 4) / 58))
+    const n = SEG_N[h]
+    if (n > 1) {
       const ph = ((H - 4 * (n - 1)) / n).toFixed(1)
       segs = []
       for (let k = 0; k < n; k++) segs.push({ cls, h: ph })
@@ -99,6 +215,7 @@ export default function Storage() {
       segs = [{ cls, h: H }]
     }
     const span = pad(h) + ':00–' + pad((h + 1) % 24) + ':00' + (h === 13 ? ' · now' : h > 13 ? ' · forecast' : '')
+    const ch = Math.round(level - sim.start[h])
     cols.push({
       h,
       cls: sel ? 'col on' : 'col',
@@ -109,8 +226,18 @@ export default function Storage() {
       tipCls: h >= 20 ? 'tip2 l' : 'tip2 r',
       tipSpan: span,
       tipVal: Math.round(pct) + '%',
-      aria: span + ', ' + Math.round(pct) + ' percent charged',
+      tipSub: Math.round(level) + ' kWh · ' + (ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(ch) + ' kWh',
+      aria: span + ', ' + Math.round(pct) + ' percent charged, ' + Math.round(level) + ' kilowatt-hours',
     })
+  }
+
+  function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'Home' ? -24 : e.key === 'End' ? 24 : 0
+    if (!d) return
+    e.preventDefault()
+    const next = Math.min(23, Math.max(0, (e.key === 'Home' ? 0 : e.key === 'End' ? 23 : hour + d)))
+    pickHour(next)
+    plotRef.current?.querySelector<HTMLElement>('[data-h="' + next + '"]')?.focus()
   }
 
   const hr = hour
@@ -143,18 +270,40 @@ export default function Storage() {
     extra > 0
       ? 'Keeps ' + Math.round(F) + ' kWh for outages, but buys ' + extra + ' kWh more from the grid tonight (about $' + (extra * 0.21).toFixed(2) + ').'
       : 'Keeps 40 kWh for outages and uses the most solar after dark.'
-  const floors = [20, 30, 40].map((v) => ({
-    v,
-    label: v + '%',
-    on: floor === v,
-    cls: floor === v ? 'segb on' : 'segb',
-  }))
   const floorPct = floor
   const floorPx = Math.round(floor * PXPCT)
   const lasts = clock(sim.lasts)
+  const fl = flash > 0 ? 'hx-flash' : undefined
+
+  const u = UNITS.find((x) => x.id === unit) ?? UNITS[0]
+
+  const shown = SESSIONS.filter((s) => (filter === 'all' || s.kind === filter) &&
+    (q.trim() === '' || (s.day + ' ' + s.range + ' ' + s.use + ' ' + (s.kind === 'charge' ? 'charging' : 'discharging')).toLowerCase().includes(q.trim().toLowerCase())))
+
+  async function exportSession(s: SessionRec) {
+    setBusy(s.id)
+    const fail = failOnce('telemetry-archive')
+    try {
+      await runExport({ fail, ms: 1100 })
+      const name = 'westgate-battery-' + s.id.toLowerCase() + '.csv'
+      download(name, 'session_id,site,date,window,type,energy_kwh,soc_start_pct,soc_end_pct,duration,source_or_use\n' +
+        [s.id, 'Westgate Depot', s.date, '"' + s.range + '"', s.kind, s.kwh, s.from, s.to, '"' + s.dur + '"', '"' + s.use + '"'].join(',') + '\n')
+      toast({ title: 'Session exported', sub: name, tone: 'success' })
+    } catch {
+      toast({ title: 'Export failed', sub: 'The telemetry archive didn’t respond.', tone: 'error', action: { label: 'Try again', run: () => { void exportSession(s) } } })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function copySummary(s: SessionRec) {
+    const t = s.day + ' ' + s.range + ': ' + (s.kind === 'charge' ? 'charged ' : 'discharged ') + Math.abs(s.kwh) + ' kWh, ' + s.from + '% to ' + s.to + '%, ' + s.use.toLowerCase()
+    void navigator.clipboard?.writeText(t)
+    toast({ title: 'Summary copied', sub: t, tone: 'success' })
+  }
 
   return (
-    <Shell>
+    <>
       <div className="ph">
         <div><div className="d">Saturday, 12 December 2026</div><h1>Storage</h1></div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, height: 46, padding: '0 20px 0 16px', borderRadius: 23, background: '#FFFFFF', fontSize: 15.5, whiteSpace: 'nowrap' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2.5"></rect><path d="M21 10.5v3"></path></svg>200 kWh LFP battery</span>
@@ -166,44 +315,47 @@ export default function Storage() {
             <span className="ct">Battery now</span>
             <span className="mini"><span className="ldot"></span>Live · 13:40</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big">56<span className="unit">%</span></span>
-            <span className="mini">111 of 200 kWh</span>
-          </div>
-          <div style={{ marginTop: 16 }}><span className="dchip"><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"></path></svg></span>Charging from solar at its 30 kW limit</span></div>
-          <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 20 }}>
-            <div className="fc"><div className="fl">Power</div><div className="fv">+30.0 kW</div></div>
-            <div className="fc"><div className="fl">Peaks today</div><div className="fv">79% at 15:00</div></div>
-            <div className="fc"><div className="fl">Lasts until · {floorPct}% floor</div><div className="fv">about {lasts}</div></div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 16px', marginTop: 'auto', paddingTop: 22 }}>
-            <span style={{ fontSize: 15 }}>Reserve floor</span>
-            <div className="seg" role="radiogroup" aria-label="Reserve floor">
-              {floors.map((fl) => (
-                <button key={fl.v} role="radio" className={fl.cls} aria-checked={fl.on} onClick={() => setFloor(fl.v)}>{fl.label}</button>
-              ))}
+          {!ready ? <CardSkeleton rows={4} /> : (<>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
+              <span className="big"><CountUp value={56} /><span className="unit">%</span></span>
+              <span className="mini">111 of 200 kWh</span>
             </div>
-            <span style={{ fontSize: 14, color: '#6B6B6B', flex: '1 1 240px', lineHeight: 1.4 }}>{floorNote}</span>
-          </div>
+            <div style={{ marginTop: 16 }}><span className="dchip">{dchipUp}Charging from solar at its 30 kW limit</span></div>
+            <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 20 }}>
+              <div className="fc"><div className="fl">Power</div><div className="fv">+30.0 kW</div></div>
+              <div className="fc"><div className="fl">Peaks today</div><div className="fv">79% at 15:00</div></div>
+              <div className="fc"><div className="fl">Lasts until · {floorPct}% floor</div><div className="fv"><span key={flash} className={fl}>about {lasts}</span></div></div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 16px', marginTop: 'auto', paddingTop: 22 }}>
+              <span style={{ fontSize: 15 }}>Reserve floor</span>
+              <Seg role="radiogroup" label="Reserve floor" value={floor} onChange={changeFloor}
+                options={[20, 30, 40].map((v) => ({ value: v, label: v + '%' }))} />
+              <span style={{ fontSize: 14, color: '#6B6B6B', flex: '1 1 240px', lineHeight: 1.4 }}><span key={flash} className={fl}>{floorNote}</span></span>
+            </div>
+          </>)}
         </section>
 
         <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="card stat" aria-label="Battery health" style={{ flex: '1 1 auto', minHeight: 0 }}>
             <span className="ct">Health</span>
             <span className="cs">Capacity left vs new</span>
-            <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-              <span className="big">97<span className="unit">%</span></span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>412 cycles since March 2022</span></div>
-            </div>
+            {!ready ? <CardSkeleton rows={2} /> : (
+              <div style={{ marginTop: 'auto', paddingTop: 18 }}>
+                <span className="big"><CountUp value={97} /><span className="unit">%</span></span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>412 cycles since March 2022</span></div>
+              </div>
+            )}
           </section>
 
           <section className="card stat" aria-label="Cell temperature" style={{ flex: '1 1 auto', minHeight: 0 }}>
             <span className="ct">Cell temperature</span>
             <span className="cs">Warmest cell right now</span>
-            <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-              <span className="big">24<span className="unit">°C</span></span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>Within the 15–35 °C range</span></div>
-            </div>
+            {!ready ? <CardSkeleton rows={2} /> : (
+              <div style={{ marginTop: 'auto', paddingTop: 18 }}>
+                <span className="big"><CountUp value={24} /><span className="unit">°C</span></span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>Within the 15–35 °C range · Unit B, 13:40</span></div>
+              </div>
+            )}
           </section>
         </div>
       </div>
@@ -221,6 +373,7 @@ export default function Storage() {
             <span className="lg"><span style={{ width: 18, borderTop: '1.5px dashed #E5484D' }}></span>Reserve floor</span>
           </div>
         </div>
+        {!ready ? <CardSkeleton chart={300} rows={2} /> : (<>
         <div style={{ overflowX: 'auto', marginTop: 18 }}>
           <div style={{ display: 'flex', gap: 12, minWidth: 900 }}>
             <div style={{ position: 'relative', width: 52, flex: 'none', height: 300 }}>
@@ -233,14 +386,15 @@ export default function Storage() {
             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
               <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300, pointerEvents: 'none' }}>
                 <span className="gl" style={{ bottom: 0 }}></span><span className="gl" style={{ bottom: 60 }}></span><span className="gl" style={{ bottom: 120 }}></span><span className="gl" style={{ bottom: 180 }}></span><span className="gl" style={{ bottom: 240 }}></span>
-                <span className="floor" style={{ bottom: floorPx }}><span className="floorl">{floorPct}% floor</span></span>
+                <span className="floor st-floor" style={{ bottom: floorPx }}><span className="floorl">{floorPct}% floor</span></span>
               </div>
-              <div style={{ position: 'relative', display: 'flex' }}>
+              <div ref={plotRef} role="group" aria-label="Charge level by hour. Use the arrow keys to change hour." onKeyDown={onKey} style={{ position: 'relative', display: 'flex' }}>
                 {cols.map((c) => (
-                  <button key={c.h} className={c.cls} onClick={() => setHour(c.h)} aria-pressed={c.sel} aria-label={c.aria} title={c.aria}>
+                  <button key={c.h} data-h={c.h} className={c.cls} onClick={() => pickHour(c.h)} onMouseEnter={() => setHov(c.h)} onMouseLeave={() => setHov(null)}
+                    onFocus={() => setHov(c.h)} onBlur={() => setHov(null)} aria-pressed={c.sel} aria-label={c.aria} tabIndex={c.sel ? 0 : -1}>
                     <span className="plot" style={{ display: 'block', height: 300 }}>
-                      <span className="qrow" style={{ justifyContent: 'center', padding: 0 }}><span className="q w12">{c.segs.map((sg, i) => (<span key={i} className={sg.cls} style={{ height: sg.h + 'px' }}></span>))}</span></span>
-                      {c.sel && <span className={c.tipCls} style={{ bottom: c.tipB }}><small>{c.tipSpan}</small>{c.tipVal}</span>}
+                      <span className="qrow" style={{ justifyContent: 'center', padding: 0 }}><span className="q w12 hx-grow-y" style={{ '--k': c.h } as CSSProperties}>{c.segs.map((sg, i) => (<span key={i} className={sg.cls} style={{ height: sg.h + 'px' }}></span>))}</span></span>
+                      {tipHour === c.h && <span className={c.tipCls + ' st-tip'} style={{ bottom: c.tipB }}><small>{c.tipSpan}</small>{c.tipVal}<small className="st-sub">{c.tipSub}</small></span>}
                     </span>
                     <span className="xl">{c.lab}</span>
                   </button>
@@ -252,19 +406,21 @@ export default function Storage() {
           </div>
         </div>
         <div className="fs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', marginTop: 20 }}>
-          {facts.map((f) => (<div key={f.l} className="fc"><div className="fl">{f.l}</div><div className="fv">{f.v}</div></div>))}
+          {facts.map((f) => (<div key={f.l} className="fc"><div className="fl">{f.l}</div><div className="fv"><span key={hr + ':' + flash + ':' + f.v} className={moved ? 'hx-flash' : undefined}>{f.v}</span></div></div>))}
         </div>
         <p className="why"><b>Why:</b> {why}</p>
+        </>)}
       </section>
 
       <section className="card" aria-label="Battery units">
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px 24px' }}>
           <div>
             <div className="ct">Battery units</div>
-            <div className="cs">Four 50 kWh modules in two racks, charging together. Cell spread is the gap between the highest and lowest cell.</div>
+            <div className="cs">Four 50 kWh modules in two racks, charging together. Cell spread is the gap between the highest and lowest cell. Select a unit for detail.</div>
           </div>
-          <span className="mini">4 units · 200 kWh</span>
+          <span className="mini">4 units · 200 kWh · BMS read 13:40</span>
         </div>
+        {!ready ? <CardSkeleton rows={5} /> : (<>
         <div style={{ overflowX: 'auto', marginTop: 12 }}>
           <table className="t" style={{ minWidth: 900 }}>
             <thead>
@@ -280,46 +436,18 @@ export default function Storage() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit A</div><div className="sub2">Rack 1 · 50 kWh</div></th>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span style={{ width: '57%', background: '#0A0A0A' }}></span></span><span>57%</span></div></td>
-                <td>28.4 kWh</td>
-                <td>+7.6 kW</td>
-                <td>23 °C</td>
-                <td>98%</td>
-                <td>8 mV</td>
-                <td><span className="chip cn"><span className="ldot"></span>Normal</span></td>
-              </tr>
-              <tr>
-                <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit B</div><div className="sub2">Rack 1 · 50 kWh</div></th>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span style={{ width: '55%', background: '#0A0A0A' }}></span></span><span>55%</span></div></td>
-                <td>27.6 kWh</td>
-                <td>+7.4 kW</td>
-                <td>24 °C</td>
-                <td>97%</td>
-                <td>11 mV</td>
-                <td><span className="chip cn"><span className="ldot"></span>Normal</span></td>
-              </tr>
-              <tr>
-                <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit C</div><div className="sub2">Rack 2 · 50 kWh</div></th>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span style={{ width: '56%', background: '#0A0A0A' }}></span></span><span>56%</span></div></td>
-                <td>27.9 kWh</td>
-                <td>+7.6 kW</td>
-                <td>22 °C</td>
-                <td>96%</td>
-                <td style={{ color: '#C62533' }}>24 mV</td>
-                <td><span className="chip cgy">Balancing tonight</span></td>
-              </tr>
-              <tr>
-                <th scope="row"><div style={{ fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit D</div><div className="sub2">Rack 2 · 50 kWh</div></th>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span style={{ width: '54%', background: '#0A0A0A' }}></span></span><span>54%</span></div></td>
-                <td>27.1 kWh</td>
-                <td>+7.4 kW</td>
-                <td>23 °C</td>
-                <td>97%</td>
-                <td>9 mV</td>
-                <td><span className="chip cn"><span className="ldot"></span>Normal</span></td>
-              </tr>
+              {UNITS.map((x, i) => (
+                <tr key={x.id} className={x.id === unit ? 'st-row on' : 'st-row'} onClick={() => setUnit(x.id)}>
+                  <th scope="row"><button type="button" className="st-unit" aria-pressed={x.id === unit} onClick={() => setUnit(x.id)}><span style={{ display: 'block', fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit {x.id}</span><span className="sub2" style={{ display: 'block' }}>{x.rack} · 50 kWh</span></button></th>
+                  <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span className="hx-grow-x" style={{ '--k': i, width: x.pct + '%', background: '#0A0A0A' } as CSSProperties}></span></span><span>{x.pct}%</span></div></td>
+                  <td>{x.stored} kWh</td>
+                  <td>+{x.kw.toFixed(1)} kW</td>
+                  <td>{x.temp} °C</td>
+                  <td>{x.health}%</td>
+                  <td style={x.spread > 20 ? { color: '#C62533' } : undefined}>{x.spread} mV</td>
+                  <td><span className={x.chipCls}>{x.chip === 'Normal' && <span className="ldot"></span>}{x.chip}</span></td>
+                </tr>
+              ))}
             </tbody>
             <tfoot>
               <tr>
@@ -335,13 +463,37 @@ export default function Storage() {
             </tfoot>
           </table>
         </div>
+        <div key={u.id} className="st-detail">
+          <div className="cs" style={{ margin: 0 }}>Unit {u.id} · {u.rack}</div>
+          <div className="fs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', marginTop: 10 }}>
+            <div className="fc"><div className="fl">Cell range</div><div className="fv">{u.cellMin}–{u.cellMax} V</div></div>
+            <div className="fc"><div className="fl">Spread · 20 mV target</div><div className="fv" style={u.spread > 20 ? { color: '#C62533' } : undefined}>{u.spread} mV</div></div>
+            <div className="fc"><div className="fl">Current · 512 V</div><div className="fv">+{((u.kw * 1000) / 512).toFixed(1)} A</div></div>
+            <div className="fc"><div className="fl">Last balanced</div><div className="fv">{u.balanced}</div></div>
+            <div className="fc"><div className="fl">Cycles</div><div className="fv">412</div></div>
+          </div>
+        </div>
         <p className="why"><b>Why:</b> Unit C’s cells have drifted 24 mV apart, more than the 20 mV target. It will rebalance tonight once it reaches the floor. Nothing to do unless it happens again.</p>
+        </>)}
       </section>
 
       <div className="hrow">
         <section className="card" aria-label="Recent sessions" style={{ flex: '1.55 1 620px' }}>
-          <div className="ct">Recent sessions</div>
-          <div className="cs">Each charge or discharge run, newest first</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px 24px' }}>
+            <div>
+              <div className="ct">Recent sessions</div>
+              <div className="cs">Each charge or discharge run, newest first</div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <label className="srch st-srch"><Search size={16} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sessions" aria-label="Search sessions" /></label>
+              <Seg label="Session type" value={filter} onChange={setFilter}
+                options={[{ value: 'all', label: 'All' }, { value: 'charge', label: 'Charge' }, { value: 'discharge', label: 'Discharge' }]} />
+            </div>
+          </div>
+          {!ready ? <CardSkeleton rows={5} /> : shown.length === 0 ? (
+            <Empty icon={<Search size={22} />} title="No sessions match" body="Nothing in the last three days fits that filter."
+              action={<button type="button" className="btn2" onClick={() => { setFilter('all'); setQ('') }}>Clear filters</button>} />
+          ) : (
           <div style={{ overflowX: 'auto', marginTop: 12 }}>
             <table className="t" style={{ minWidth: 700 }}>
               <thead>
@@ -352,23 +504,41 @@ export default function Storage() {
                   <th scope="col" style={{ width: '16%' }}>Level</th>
                   <th scope="col" style={{ width: '15%' }}>Duration</th>
                   <th scope="col" style={{ width: '19%' }}>Source or use</th>
+                  <th scope="col" style={{ width: 48 }}><span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Today</div><div className="sub2">09:20 – now</div></th><td><span className="chip cg">Charging</span></td><td>+71 kWh</td><td>20% → 56%</td><td>4 h 20 min</td><td>Solar surplus</td></tr>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Today</div><div className="sub2">00:00 – 00:55</div></th><td><span className="chip cgy">Discharging</span></td><td>−20 kWh</td><td>30% → 20%</td><td>55 min</td><td>Site load</td></tr>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Fri 11 Dec</div><div className="sub2">15:45 – 23:59</div></th><td><span className="chip cgy">Discharging</span></td><td>−122 kWh</td><td>91% → 30%</td><td>8 h 14 min</td><td>Site load</td></tr>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Fri 11 Dec</div><div className="sub2">09:05 – 15:45</div></th><td><span className="chip cg">Charging</span></td><td>+142 kWh</td><td>20% → 91%</td><td>6 h 40 min</td><td>Solar surplus</td></tr>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Thu 10 Dec</div><div className="sub2">15:50 – 21:05</div></th><td><span className="chip cgy">Discharging</span></td><td>−138 kWh</td><td>89% → 20%</td><td>5 h 15 min</td><td>Site load</td></tr>
-                <tr><th scope="row"><div style={{ fontWeight: 500 }}>Thu 10 Dec</div><div className="sub2">09:10 – 15:50</div></th><td><span className="chip cg">Charging</span></td><td>+138 kWh</td><td>20% → 89%</td><td>6 h 40 min</td><td>Solar surplus</td></tr>
+                {shown.map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row"><div style={{ fontWeight: 500 }}>{s.day}</div><div className="sub2">{s.range}</div></th>
+                    <td><span className={s.kind === 'charge' ? 'chip cg' : 'chip cgy'}>{s.kind === 'charge' ? 'Charging' : 'Discharging'}</span></td>
+                    <td>{(s.kwh > 0 ? '+' : '−') + Math.abs(s.kwh)} kWh</td>
+                    <td>{s.from}% → {s.to}%</td>
+                    <td>{s.dur}</td>
+                    <td>{s.use}</td>
+                    <td className="st-act">
+                      {busy === s.id ? <Loader2 size={16} className="hx-spin" aria-label="Exporting" style={{ margin: '0 10px' }} /> : (
+                        <Menu label={'Actions for session ' + s.id} items={[
+                          { heading: s.id },
+                          { label: 'Export session CSV', icon: <FileDown size={16} />, onSelect: () => { void exportSession(s) }, disabled: busy !== null },
+                          { label: 'Copy summary', icon: <Copy size={16} />, onSelect: () => copySummary(s) },
+                          'sep',
+                          { label: 'See solar output', icon: <Sun size={16} />, onSelect: () => { void navigate('/production', { viewTransition: true }) } },
+                        ]} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
+          )}
         </section>
 
         <section className="card" aria-label="Battery details" style={{ flex: '1 1 380px' }}>
           <div className="ct">Battery details</div>
           <div className="cs">Installed March 2022 with the array</div>
+          {!ready ? <CardSkeleton rows={6} /> : (
           <div className="flist" style={{ marginTop: 10 }}>
             <div className="frow"><span>Chemistry</span><span>LFP</span></div>
             <div className="frow"><span>Usable capacity</span><span>200 kWh · 4 × 50 kWh</span></div>
@@ -378,8 +548,9 @@ export default function Storage() {
             <div className="frow"><span>Warranty</span><span>Until March 2032</span></div>
             <div className="frow"><span>Firmware</span><span>4.2.1 · up to date</span></div>
           </div>
+          )}
         </section>
       </div>
-    </Shell>
+    </>
   )
 }

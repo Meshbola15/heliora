@@ -1,0 +1,13 @@
+.pr-fade { animation: pr-fade 260ms var(--hx-ease, ease) both; }
+@keyframes pr-fade { from { opacity: 0; } to { opacity: 1; } }
+.pr-tipin { animation: pr-fade 140ms ease both; }
+.pr-sort { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.pr-sort:hover, .pr-sort.on { color: #0A0A0A; }
+.pr-sort svg { flex: none; }
+.lrow2.pr-lrow { width: 100%; border: 0; border-bottom: 1px solid #F3F3F3; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 0; transition: background-color .12s; }
+.lrow2.pr-lrow:last-child { border-bottom: 0; }
+.lrow2.pr-lrow:hover { background: #FAFAFA; }
+.lrow2.pr-lrow[aria-pressed='true'] > span:first-child { font-weight: 500; color: #0A0A0A; }
+.lrow2.pr-lrow:focus-visible { outline: 2px solid #0A0A0A; outline-offset: -2px; border-radius: 8px; }
+.pr-track span { transition: width .5s var(--hx-ease, ease); }
+.pr-note { font-size: 14px; color: #6B6B6B; }

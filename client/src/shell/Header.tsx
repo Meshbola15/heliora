@@ -1,0 +1,181 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, Receipt, Search, Settings2, UserRound, Users } from 'lucide-react'
+import { ME, ORG, SITES } from '../data/org'
+import { useApp, type Notice, type NoticeKind } from '../state/context'
+import Popover from '../ui/Popover'
+import Seg from '../ui/Seg'
+import Tip from '../ui/Tip'
+import { Empty } from '../ui/Layout'
+import { useTicker } from '../ui/hooks'
+
+const KIND_ICON: Record<NoticeKind, typeof Bell> = { alert: AlertTriangle, billing: Receipt, system: Cpu, team: Users }
+
+export function Logo() {
+  return (
+    <span style={{ width: 46, height: 46, borderRadius: '50%', background: '#1FE88A', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 16.5a7 7 0 0 1 14 0z" fill="#0A0A0A" /><path d="M3 19.5h18M12 4.5v2.6M5.3 7.6l1.8 1.8M18.7 7.6l-1.8 1.8" stroke="#0A0A0A" strokeWidth="2" strokeLinecap="round" /></svg>
+    </span>
+  )
+}
+
+function SiteSwitcher() {
+  const { siteId, setSiteId, toast } = useApp()
+  const site = SITES.find((s) => s.id === siteId) ?? SITES[0]
+  return (
+    <Popover
+      align="start"
+      width={330}
+      label="Switch site"
+      trigger={(p) => (
+        <button {...p} type="button" className="navp hx-site">
+          <span className="hx-site-dot"><i className={site.status} /></span>
+          <b>{site.name}</b><span className="m">{ORG.name}</span>
+          <ChevronDown size={16} />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <div className="hx-label">{ORG.name} · {SITES.length} sites</div>
+          {SITES.map((s) => (
+            <button key={s.id} type="button" role="menuitem" className="hx-mi" style={{ alignItems: 'flex-start', padding: '10px 12px' }}
+              onClick={() => { close(); if (s.id !== siteId) { setSiteId(s.id); toast({ title: `Switched to ${s.name}`, sub: s.status === 'live' ? s.capacity : s.note }) } }}>
+              <span className="hx-site-dot" style={{ width: 26, height: 26 }}><i className={s.status} /></span>
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal' }}>
+                <span style={{ display: 'block' }}>{s.name}</span>
+                <span style={{ display: 'block', fontSize: 13, color: '#6B6B6B' }}>{s.code} · {s.status === 'live' ? s.capacity : s.status === 'commissioning' ? 'Commissioning' : 'Planned'}</span>
+              </span>
+              {s.id === siteId && <Check size={16} style={{ marginTop: 4, color: '#0A0A0A' }} />}
+            </button>
+          ))}
+        </>
+      )}
+    </Popover>
+  )
+}
+
+function Live() {
+  const n = useTicker()
+  const s = n % 30
+  const syncing = s === 29
+  return (
+    <span className="mini hx-livechip" title="Telemetry refreshes every 30 seconds">
+      <span className={syncing ? 'ldot' : 'ldot hx-live'} style={syncing ? { background: '#D97706' } : undefined} />
+      <span className="tnum">{syncing ? 'Syncing…' : s < 2 ? 'Live · just now' : `Live · ${s}s ago`}</span>
+    </span>
+  )
+}
+
+function Notifications() {
+  const { notices, markRead, markAllRead, openAlerts } = useApp()
+  const [tab, setTab] = useState<'all' | 'alert' | 'unread'>('all')
+  const navigate = useNavigate()
+  const unread = notices.filter((n) => !n.read).length
+  const list = notices.filter((n) => (tab === 'all' ? true : tab === 'alert' ? n.kind === 'alert' : !n.read))
+  const open = (n: Notice, close: () => void) => { markRead(n.id); close(); navigate(n.to, { viewTransition: true }) }
+  return (
+    <Popover
+      width={420}
+      role="dialog"
+      label="Notifications"
+      trigger={(p) => (
+        <button {...p} type="button" className="circ" style={{ border: 0, cursor: 'pointer' }} aria-label={`Notifications, ${unread} unread, ${openAlerts} open alerts`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+          {unread > 0 ? <span key={unread} className="hx-count">{unread}</span> : openAlerts > 0 && <span className="badge" />}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="hx-ntf">
+          <div className="hx-ntf-head">
+            <div>
+              <div className="t">Notifications</div>
+              <div className="s">{openAlerts} open alert{openAlerts === 1 ? '' : 's'} · {unread} unread</div>
+            </div>
+            <button type="button" className="lnk" onClick={markAllRead} disabled={unread === 0} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', opacity: unread === 0 ? 0.4 : 1 }}>
+              <CheckCheck size={15} />Mark all read
+            </button>
+          </div>
+          <Seg className="hx-ntf-tabs" label="Filter notifications" value={tab} onChange={setTab}
+            options={[{ value: 'all', label: 'All' }, { value: 'alert', label: 'Alerts' }, { value: 'unread', label: `Unread${unread ? ` · ${unread}` : ''}` }]} />
+          <div className="hx-ntf-list">
+            {list.length === 0 && <Empty icon={<CheckCheck size={20} />} title="You’re all caught up" body="New alerts from Westgate Depot will show up here." />}
+            {list.map((n) => {
+              const Icon = n.kind === 'alert' && !n.open ? Check : KIND_ICON[n.kind]
+              return (
+                <button key={n.id} type="button" className={`hx-mi hx-ntf-item ${n.read ? '' : 'unread'}`} onClick={() => open(n, close)}>
+                  <span className={`hx-ntf-ico ${n.kind === 'alert' && !n.open ? 'resolved' : n.kind}`}><Icon size={16} /></span>
+                  <span className="hx-ntf-txt">
+                    <span className="hx-ntf-title">{n.title}</span>
+                    <span className="hx-ntf-body">{n.body}</span>
+                    <span className="hx-ntf-time">{n.time}{n.kind === 'alert' ? (n.open ? ' · Open' : ' · Resolved') : ''}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="hx-ntf-foot">
+            <Link to="/settings#alerts" viewTransition onClick={close} className="hx-mi" style={{ width: 'auto', minHeight: 36 }}><Settings2 size={15} />Alert rules</Link>
+            <span style={{ fontSize: 12.5, color: '#9A9A9A', paddingRight: 10 }}>Emails go to 3 people</span>
+          </div>
+        </div>
+      )}
+    </Popover>
+  )
+}
+
+function Account({ onSignOut }: { onSignOut: () => void }) {
+  const navigate = useNavigate()
+  const { setPaletteOpen } = useApp()
+  return (
+    <Popover
+      width={280}
+      label="Account"
+      trigger={(p) => <button {...p} type="button" className="hx-avatar" aria-label={`Account: ${ME.name}`}>{ME.initials}</button>}
+    >
+      {(close) => (
+        <>
+          <div style={{ padding: '12px 12px 10px' }}>
+            <div style={{ fontSize: 16 }}>{ME.name}</div>
+            <div style={{ fontSize: 13.5, color: '#6B6B6B' }}>{ME.title} · {ORG.name}</div>
+            <div style={{ fontSize: 13, color: '#9A9A9A', marginTop: 2 }}>{ME.email}</div>
+          </div>
+          <div className="hx-sep" />
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); navigate('/settings#team', { viewTransition: true }) }}><UserRound size={16} />Profile and team</button>
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); setPaletteOpen(true) }}><Keyboard size={16} />Command menu<span className="hx-kbd">⌘K</span></button>
+          <div className="hx-sep" />
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); onSignOut() }}><LogOut size={16} />Sign out</button>
+        </>
+      )}
+    </Popover>
+  )
+}
+
+export default function Header({ onSignOut }: { onSignOut: () => void }) {
+  const { siteId, setPaletteOpen } = useApp()
+  const live = (SITES.find((s) => s.id === siteId) ?? SITES[0]).status === 'live'
+  return (
+    <header className="hx-head">
+      <div className="hx-head-l">
+        <Link to="/" viewTransition aria-label="Heliora home" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Logo />
+          <span className="hx-wordmark" style={{ fontSize: 27, fontWeight: 400, letterSpacing: '-0.03em' }}>Heliora</span>
+        </Link>
+        <span style={{ width: 8 }} />
+        <SiteSwitcher />
+      </div>
+      <div className="hx-head-r">
+        {live && <Live />}
+        <Tip content="Search pages, strings and actions" side="bottom">
+          <button type="button" className="circ" style={{ border: 0, cursor: 'pointer' }} aria-label="Search (Command K)" onClick={() => setPaletteOpen(true)}>
+            <Search size={19} strokeWidth={1.7} />
+            <span className="hx-kbd-hint">⌘K</span>
+          </button>
+        </Tip>
+        <Notifications />
+        <Account onSignOut={onSignOut} />
+      </div>
+    </header>
+  )
+}
