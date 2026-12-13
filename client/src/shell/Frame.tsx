@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import Header from './Header'
 import Rail from './Rail'
 import CommandPalette from './CommandPalette'
 import Intro from './Intro'
 import SiteState from './SiteState'
-import SignedOut from './SignedOut'
+import Shortcuts from './Shortcuts'
+import { useAuth } from '../state/auth'
 import { SITES } from '../data/org'
 import { useApp } from '../state/context'
 
 /** Full-width frame around every page, in the design's original layout. */
 export default function Frame() {
   const { siteId } = useApp()
-  const { pathname } = useLocation()
-  const [signedOut, setSignedOut] = useState(false)
+  const { user, lastSignOut } = useAuth()
+  const { pathname, search, hash } = useLocation()
   const main = useRef<HTMLElement>(null)
   const site = SITES.find((s) => s.id === siteId) ?? SITES[0]
 
@@ -32,12 +33,17 @@ export default function Frame() {
     return () => mo.disconnect()
   }, [pathname, siteId])
 
-  if (signedOut) return <SignedOut onSignIn={() => setSignedOut(false)} />
+  // Signed-out visitors go to sign in, then come back to the page they asked for.
+  if (!user) {
+    if (lastSignOut) return <Navigate to="/signed-out" replace />
+    const here = pathname + search + hash
+    return <Navigate to={here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`} replace />
+  }
   return (
     <div className="hx-shell">
       <a className="hx-skip" href="#content">Skip to content</a>
       <div className="hx-wrap">
-        <Header onSignOut={() => setSignedOut(true)} />
+        <Header />
         <div className="hx-body">
           <Rail />
           <main ref={main} id="content" className="hx-main hx-stage" key={pathname + siteId}>
@@ -46,6 +52,7 @@ export default function Frame() {
         </div>
       </div>
       <CommandPalette />
+      <Shortcuts />
       <Intro />
       <ScrollRestoration />
     </div>

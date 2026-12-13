@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Check, Loader2, Lock, Mail, RotateCcw, Trash2, UserCog } from 'lucide-react'
 import { useApp } from '../state/context'
-import { PEOPLE, ME } from '../data/org'
+import { PEOPLE } from '../data/org'
+import { useMe } from '../state/auth'
 import type { Person } from '../data/org'
 import { usePageReady, usePending } from '../ui/hooks'
 import { CardSkeleton } from '../ui/Layout'
@@ -82,6 +83,7 @@ function Fe({ msg }: { msg?: string }) {
 }
 
 export default function Settings() {
+  const ME = useMe()
   const ready = usePageReady('settings')
   const { floor, setFloor, toast } = useApp()
   const { hash } = useLocation()

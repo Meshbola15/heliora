@@ -246,3 +246,22 @@ div:has(> table.t) { position: relative; }
 @media (max-width: 600px) {
   .dchip { white-space: normal; height: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; border-radius: 16px; max-width: 100%; }
 }
+
+.hx-nudge { transition: transform .25s var(--hx-ease); }
+button:hover .hx-nudge, a:hover .hx-nudge { transform: translateX(3px); }
+
+/* Sticky header: stays reachable on long pages; gains a surface once the page scrolls under it. */
+.hx-head { position: sticky; top: 0; z-index: 40; margin: -24px calc(-1 * clamp(20px, 2.6vw, 48px)) 0; padding: 16px clamp(20px, 2.6vw, 48px); transition: background-color .3s var(--hx-ease), box-shadow .3s var(--hx-ease), backdrop-filter .3s; }
+.hx-head.scrolled { background: rgba(244, 247, 245, .82); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); box-shadow: 0 1px 0 #E3E7E4; }
+.hx-rail { top: 96px; }
+.hx-main [id] { scroll-margin-top: 96px; }
+
+/* Shortcut chord hint and help sheet */
+.hx-chord { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90; height: 40px; padding: 0 16px; border-radius: 20px; background: #0A0A0A; color: #fff; font-size: 14px; display: flex; align-items: center; gap: 8px; animation: hx-pop-in 220ms var(--hx-spring) both; white-space: nowrap; }
+.hx-chord span { color: #8A8A8A; }
+.hx-keys { width: min(720px, calc(100vw - 32px)); margin: 0; background: #fff; border-radius: 24px; box-shadow: 0 24px 80px rgba(10,10,10,.18); padding: 20px 24px 24px; animation: hx-pop-in 260ms var(--hx-spring) both; }
+.hx-keys-h { display: flex; align-items: center; justify-content: space-between; font-size: 18px; margin-bottom: 12px; }
+.hx-keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 32px; }
+.hx-keys-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #F0F0F0; font-size: 14.5px; }
+.hx-keys-row kbd { font-family: inherit; font-size: 12.5px; min-width: 24px; height: 24px; padding: 0 7px; margin-left: 4px; border-radius: 7px; background: #F4F4F4; border: 1px solid #E6E6E6; display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 760px) { .hx-head { position: static; margin: 0; padding: 0; } .hx-chord { display: none; } }

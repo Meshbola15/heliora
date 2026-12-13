@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, Receipt, Search, Settings2, UserRound, Users } from 'lucide-react'
-import { ME, ORG, SITES } from '../data/org'
+import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, MonitorSmartphone, Receipt, Search, Settings2, UserRound, Users } from 'lucide-react'
+import { ORG, SITES } from '../data/org'
+import { ago, useAuth, useMe } from '../state/auth'
 import { useApp, type Notice, type NoticeKind } from '../state/context'
 import Popover from '../ui/Popover'
 import Seg from '../ui/Seg'
@@ -10,6 +11,16 @@ import { Empty } from '../ui/Layout'
 import { useTicker } from '../ui/hooks'
 
 const KIND_ICON: Record<NoticeKind, typeof Bell> = { alert: AlertTriangle, billing: Receipt, system: Cpu, team: Users }
+
+function useScrolled() {
+  const [on, setOn] = useState(() => window.scrollY > 8)
+  useEffect(() => {
+    const f = () => setOn(window.scrollY > 8)
+    window.addEventListener('scroll', f, { passive: true })
+    return () => window.removeEventListener('scroll', f)
+  }, [])
+  return on
+}
 
 export function Logo() {
   return (
@@ -125,9 +136,13 @@ function Notifications() {
   )
 }
 
-function Account({ onSignOut }: { onSignOut: () => void }) {
+function Account() {
   const navigate = useNavigate()
   const { setPaletteOpen } = useApp()
+  const { signOut, since } = useAuth()
+  const ME = useMe()
+  // The frame's guard sends a signed-out visitor to /signed-out.
+  const out = (all: boolean) => signOut(all ? 'all-devices' : 'manual')
   return (
     <Popover
       width={280}
@@ -140,23 +155,27 @@ function Account({ onSignOut }: { onSignOut: () => void }) {
             <div style={{ fontSize: 16 }}>{ME.name}</div>
             <div style={{ fontSize: 13.5, color: '#6B6B6B' }}>{ME.title} · {ORG.name}</div>
             <div style={{ fontSize: 13, color: '#9A9A9A', marginTop: 2 }}>{ME.email}</div>
+            {since && <div style={{ fontSize: 12.5, color: '#9A9A9A', marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}><span className="ldot" style={{ width: 6, height: 6 }} />{ME.access} · signed in {ago(since)} on this device</div>}
           </div>
           <div className="hx-sep" />
           <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); navigate('/settings#team', { viewTransition: true }) }}><UserRound size={16} />Profile and team</button>
-          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); setPaletteOpen(true) }}><Keyboard size={16} />Command menu<span className="hx-kbd">⌘K</span></button>
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); setPaletteOpen(true) }}><Search size={16} />Command menu<span className="hx-kbd">⌘K</span></button>
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); window.dispatchEvent(new Event('hx:shortcuts')) }}><Keyboard size={16} />Keyboard shortcuts<span className="hx-kbd">?</span></button>
           <div className="hx-sep" />
-          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); onSignOut() }}><LogOut size={16} />Sign out</button>
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); out(false) }}><LogOut size={16} />Sign out</button>
+          <button type="button" role="menuitem" className="hx-mi" onClick={() => { close(); out(true) }}><MonitorSmartphone size={16} />Sign out of all devices</button>
         </>
       )}
     </Popover>
   )
 }
 
-export default function Header({ onSignOut }: { onSignOut: () => void }) {
+export default function Header() {
   const { siteId, setPaletteOpen } = useApp()
   const live = (SITES.find((s) => s.id === siteId) ?? SITES[0]).status === 'live'
+  const scrolled = useScrolled()
   return (
-    <header className="hx-head">
+    <header className={scrolled ? 'hx-head scrolled' : 'hx-head'}>
       <div className="hx-head-l">
         <Link to="/" viewTransition aria-label="Heliora home" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Logo />
@@ -174,7 +193,7 @@ export default function Header({ onSignOut }: { onSignOut: () => void }) {
           </button>
         </Tip>
         <Notifications />
-        <Account onSignOut={onSignOut} />
+        <Account />
       </div>
     </header>
   )

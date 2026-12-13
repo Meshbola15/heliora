@@ -9,7 +9,8 @@ import Menu from '../ui/Menu'
 import type { MenuEntry } from '../ui/Menu'
 import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { CLEANING_DAY, SOILED, useApp } from '../state/context'
-import { CONTRACTOR, ME } from '../data/org'
+import { CONTRACTOR } from '../data/org'
+import { useMe } from '../state/auth'
 
 type DayRow = [number, number, number, string, string, string, string]
 type MonthRow = [string, string, number, number, number, number, number]
@@ -95,6 +96,7 @@ const LOSSES: Loss[] = [
 const LOSS_TOTAL = 2060
 
 export default function Production() {
+  const ME = useMe()
   const ready = usePageReady('production')
   const navigate = useNavigate()
   const { booked, book, unbook, toast } = useApp()

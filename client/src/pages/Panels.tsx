@@ -8,7 +8,8 @@ import CountUp from '../ui/CountUp'
 import { Sk, CardSkeleton } from '../ui/Layout'
 import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { useApp, CLEANING_DAY, HOT_TICKET } from '../state/context'
-import { CONTRACTOR, ME } from '../data/org'
+import { CONTRACTOR } from '../data/org'
+import { useMe } from '../state/auth'
 
 interface StringInfo {
   inv: string
@@ -136,6 +137,7 @@ const MODES: [Mode, string][] = [
 ]
 
 export default function Panels() {
+  const ME = useMe()
   const [selKey, setSelKey] = useState('S-03:7')
   const [mode, setMode] = useState<Mode>('now')
   const [vals, setVals] = useState(true)

@@ -9,7 +9,8 @@ import CountUp from '../ui/CountUp'
 import { CardSkeleton, Empty, Sk } from '../ui/Layout'
 import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { useApp, CLEANING_DAY } from '../state/context'
-import { CONTRACTOR, ME } from '../data/org'
+import { CONTRACTOR } from '../data/org'
+import { useMe } from '../state/auth'
 
 interface StringItem {
   id: string
@@ -83,6 +84,7 @@ function Th({ k, label, w, sort, dir, onSort }: { k: SortKey; label: string; w: 
 }
 
 export default function Strings() {
+  const ME = useMe()
   const ready = usePageReady('strings')
   const { booked, book, unbook, toast } = useApp()
   const navigate = useNavigate()

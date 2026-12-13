@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowUp, CalendarCheck, Copy, ExternalLink, Loader2, SearchX, X } from 'lucide-react'
+import { useMe } from '../state/auth'
 import Seg from '../ui/Seg'
 import Menu from '../ui/Menu'
 import Tip from '../ui/Tip'
@@ -130,6 +131,7 @@ function arrowNav(e: KeyboardEvent<HTMLElement>, sel: string) {
 }
 
 export default function Overview() {
+  const me = useMe()
   const ready = usePageReady('overview')
   const navigate = useNavigate()
   const { booked, book, unbook, toast } = useApp()
@@ -335,7 +337,7 @@ export default function Overview() {
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 15.5, color: '#4D4D4D' }}>Saturday, 12 December 2026</div>
-          <h1 style={{ margin: '8px 0 0', fontSize: 40, fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>Good afternoon, Amara</h1>
+          <h1 style={{ margin: '8px 0 0', fontSize: 40, fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>Good afternoon, {me.name.split(' ')[0]}</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a className="circ" href="#strings" aria-label="Search strings" onClick={(e) => { e.preventDefault(); goStrings(true) }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg></a>
