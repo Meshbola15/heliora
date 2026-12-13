@@ -10,6 +10,8 @@ import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { useApp, CLEANING_DAY, HOT_TICKET } from '../state/context'
 import { CONTRACTOR } from '../data/org'
 import { useMe } from '../state/auth'
+import { useLive } from '../state/live'
+import { clock } from '../data/telemetry'
 
 interface StringInfo {
   inv: string
@@ -138,6 +140,7 @@ const MODES: [Mode, string][] = [
 
 export default function Panels() {
   const ME = useMe()
+  const L = useLive()
   const [selKey, setSelKey] = useState('S-03:7')
   const [mode, setMode] = useState<Mode>('now')
   const [vals, setVals] = useState(true)
@@ -336,7 +339,7 @@ export default function Panels() {
     <>
       <div className="ph">
         <div>
-          <div className="d">Saturday, 12 December 2026 · 13:40</div>
+          <div className="d">Saturday, 12 December 2026 · {clock(L.t)}</div>
           <h1>Panels</h1>
         </div>
         <span

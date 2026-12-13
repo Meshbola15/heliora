@@ -11,6 +11,8 @@ import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { useApp, CLEANING_DAY } from '../state/context'
 import { CONTRACTOR } from '../data/org'
 import { useMe } from '../state/auth'
+import { useLive } from '../state/live'
+import { clock, inThisLight, withLive } from '../data/telemetry'
 
 interface StringItem {
   id: string
@@ -98,6 +100,10 @@ export default function Strings() {
   const [dir, setDir] = useState<1 | -1>(1)
   const [busy, setBusy] = useState<string | null>(null)
   const [bookPending, runBook] = usePending()
+  const L = useLive()
+  const LIVE = withLive(STRINGS, L)
+  const expNow = inThisLight(L, EXPECTED)
+  const byLive = (id: string) => LIVE.find((x) => x.id === id) ?? byId(id)
   const [hov, setHov] = useState<number | null>(null)
   const detailRef = useRef<HTMLElement>(null)
 
@@ -143,9 +149,9 @@ export default function Strings() {
   const roofs = ROOFS.map(([name, ids], ri) => {
     let kw = 0
     const tiles = ids.map((id, ti) => {
-      const s = byId(id)
+      const s = byLive(id)
       const isSel = sel === id
-      const pct = Math.round((s.now / EXPECTED - 1) * 100)
+      const pct = Math.round((s.now / expNow - 1) * 100)
       kw += s.now
       return {
         id,
@@ -161,8 +167,8 @@ export default function Strings() {
     return { name, n: ids.length, basis: ids.length * 128, maxw: ids.length * 150 + (ids.length - 1) * 10, tiles, kw: kw.toFixed(1) }
   })
 
-  const s = byId(sel)
-  const pct = Math.round((s.now / EXPECTED - 1) * 100)
+  const s = byLive(sel)
+  const pct = Math.round((s.now / expNow - 1) * 100)
   const share = s.today / 364
   const maxV = 60
   const week = WEEK.map((w, i) => {
@@ -193,13 +199,13 @@ export default function Strings() {
 
   const query = q.trim().toLowerCase()
   const badCount = STRINGS.filter((x) => x.bad).length
-  const list = STRINGS.filter((x) => {
+  const list = LIVE.filter((x) => {
     if (tab === 'att' && !x.bad) return false
     if (tab === 'ok' && x.bad) return false
     if (!query) return true
     return (x.id + ' ' + x.inv + ' ' + x.roof).toLowerCase().indexOf(query) >= 0
   })
-  const vsOf = (x: StringItem) => Math.round((x.now / EXPECTED - 1) * 100)
+  const vsOf = (x: StringItem) => Math.round((x.now / expNow - 1) * 100)
   const stRank = (x: StringItem) => (x.bad ? (booked[x.id] ? 1 : 2) : 0)
   const sorted = sort
     ? [...list].sort((a, b) => {
@@ -247,7 +253,7 @@ export default function Strings() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px 24px' }}>
           <div>
             <div className="ct">Roof layout</div>
-            <div className="cs">Each tile is one string of 25 panels, showing output now (updated 13:40). Pick one for its detail.</div>
+            <div className="cs">Each tile is one string of 25 panels, showing output now (updated {clock(L.t, true)}). Pick one for its detail.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 18px', paddingTop: 4 }}>
             <span className="lg"><span className="sw" style={{ background: '#F6F6F6', boxShadow: 'inset 0 0 0 1px #E6E6E6' }} />Normal</span>

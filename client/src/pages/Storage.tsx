@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Copy, FileDown, Loader2, Search, Sun } from 'lucide-react'
+import { useLive } from '../state/live'
+import { CHARGE_LIMIT, clock as siteClock } from '../data/telemetry'
 import { useApp } from '../state/context'
 import Seg from '../ui/Seg'
 import Menu from '../ui/Menu'
@@ -159,6 +161,20 @@ function download(name: string, text: string) {
 
 export default function Storage() {
   const ready = usePageReady('storage')
+  const L = useLive()
+  // Units share charge in proportion to the 13:40 BMS read; temperatures follow the pack.
+  const units: UnitRec[] = UNITS.map((x) => {
+    const stored = (Number(x.stored) / 111) * L.stored
+    return { ...x, stored: stored.toFixed(1), pct: Math.round((stored / 50) * 100), kw: (x.kw / 30) * L.battery, temp: Math.round(x.temp + (L.cellTemp - 24)) }
+  })
+  const bState = L.battery >= CHARGE_LIMIT - 0.1 ? `Charging from solar at its ${CHARGE_LIMIT} kW limit`
+    : L.battery > 0.3 ? `Charging from solar at ${L.battery.toFixed(1)} kW`
+    : L.battery < -0.3 ? `Covering the site at ${(-L.battery).toFixed(1)} kW`
+    : L.soc >= 99.5 ? 'Full · surplus exports to the grid' : 'Idle · holding charge'
+  const sinceStart = Math.max(0, L.t - (9 * 3600 + 20 * 60))
+  const sessions = SESSIONS.map((x) => x.id === 'SES-1212-0920'
+    ? { ...x, kwh: Math.round(L.today.charged), to: Math.round(L.soc), dur: `${Math.floor(sinceStart / 3600)} h ${Math.floor((sinceStart % 3600) / 60)} min` }
+    : x)
   const { floor, setFloor, toast } = useApp()
   const navigate = useNavigate()
   const [hour, setHour] = useState(13)
@@ -191,7 +207,7 @@ export default function Storage() {
     applyFloor(v)
     toast({
       title: 'Reserve floor set to ' + v + '%',
-      sub: 'Holds ' + Math.round((v * CAP) / 100) + ' kWh in reserve (' + Math.abs(Math.round(((v - prev) * CAP) / 100)) + ' kWh ' + (v > prev ? 'more' : 'less') + ') · applies from 13:40',
+      sub: 'Holds ' + Math.round((v * CAP) / 100) + ' kWh in reserve (' + Math.abs(Math.round(((v - prev) * CAP) / 100)) + ' kWh ' + (v > prev ? 'more' : 'less') + ') · applies from ' + siteClock(L.t),
       tone: 'success',
       action: { label: 'Undo', run: () => applyFloor(prev) },
     })
@@ -275,9 +291,9 @@ export default function Storage() {
   const lasts = clock(sim.lasts)
   const fl = flash > 0 ? 'hx-flash' : undefined
 
-  const u = UNITS.find((x) => x.id === unit) ?? UNITS[0]
+  const u = units.find((x) => x.id === unit) ?? units[0]
 
-  const shown = SESSIONS.filter((s) => (filter === 'all' || s.kind === filter) &&
+  const shown = sessions.filter((s) => (filter === 'all' || s.kind === filter) &&
     (q.trim() === '' || (s.day + ' ' + s.range + ' ' + s.use + ' ' + (s.kind === 'charge' ? 'charging' : 'discharging')).toLowerCase().includes(q.trim().toLowerCase())))
 
   async function exportSession(s: SessionRec) {
@@ -313,16 +329,16 @@ export default function Storage() {
         <section className="card" aria-label="Battery now" style={{ flex: '1.75 1 520px', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <span className="ct">Battery now</span>
-            <span className="mini"><span className="ldot"></span>Live · 13:40</span>
+            <span className="mini"><span className="ldot hx-live"></span>Live · {siteClock(L.t)}</span>
           </div>
           {!ready ? <CardSkeleton rows={4} /> : (<>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-              <span className="big"><CountUp value={56} /><span className="unit">%</span></span>
-              <span className="mini">111 of 200 kWh</span>
+              <span className="big"><CountUp value={L.soc} /><span className="unit">%</span></span>
+              <span className="mini tnum">{Math.round(L.stored)} of 200 kWh</span>
             </div>
-            <div style={{ marginTop: 16 }}><span className="dchip">{dchipUp}Charging from solar at its 30 kW limit</span></div>
+            <div style={{ marginTop: 16 }}><span className="dchip">{L.battery > 0.3 && dchipUp}{bState}</span></div>
             <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 20 }}>
-              <div className="fc"><div className="fl">Power</div><div className="fv">+30.0 kW</div></div>
+              <div className="fc"><div className="fl">Power</div><div className="fv">{L.battery >= 0 ? '+' : '−'}<CountUp value={Math.abs(L.battery)} decimals={1} duration={600} /> kW</div></div>
               <div className="fc"><div className="fl">Peaks today</div><div className="fv">79% at 15:00</div></div>
               <div className="fc"><div className="fl">Lasts until · {floorPct}% floor</div><div className="fv"><span key={flash} className={fl}>about {lasts}</span></div></div>
             </div>
@@ -352,8 +368,8 @@ export default function Storage() {
             <span className="cs">Warmest cell right now</span>
             {!ready ? <CardSkeleton rows={2} /> : (
               <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-                <span className="big"><CountUp value={24} /><span className="unit">°C</span></span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>Within the 15–35 °C range · Unit B, 13:40</span></div>
+                <span className="big"><CountUp value={Math.max(...units.map((x) => x.temp))} /><span className="unit">°C</span></span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>{tick}<span style={{ fontSize: 14.5, color: '#6B6B6B' }}>Within the 15–35 °C range · Unit B, {siteClock(L.t)}</span></div>
               </div>
             )}
           </section>
@@ -399,8 +415,8 @@ export default function Storage() {
                     <span className="xl">{c.lab}</span>
                   </button>
                 ))}
-                <span className="nowl" style={{ left: '56.94%', height: 300 }}></span>
-                <span className="nowc" style={{ left: '56.94%' }}>Now · 13:40</span>
+                <span className="nowl" style={{ left: Math.min(100, (L.t / 864)) + '%', transition: 'left 1s linear', height: 300 }}></span>
+                <span className="nowc" style={{ left: Math.min(100, (L.t / 864)) + '%', transition: 'left 1s linear' }}>Now · {siteClock(L.t)}</span>
               </div>
             </div>
           </div>
@@ -418,7 +434,7 @@ export default function Storage() {
             <div className="ct">Battery units</div>
             <div className="cs">Four 50 kWh modules in two racks, charging together. Cell spread is the gap between the highest and lowest cell. Select a unit for detail.</div>
           </div>
-          <span className="mini">4 units · 200 kWh · BMS read 13:40</span>
+          <span className="mini">4 units · 200 kWh · BMS read {siteClock(L.t, true)}</span>
         </div>
         {!ready ? <CardSkeleton rows={5} /> : (<>
         <div style={{ overflowX: 'auto', marginTop: 12 }}>
@@ -436,12 +452,12 @@ export default function Storage() {
               </tr>
             </thead>
             <tbody>
-              {UNITS.map((x, i) => (
+              {units.map((x, i) => (
                 <tr key={x.id} className={x.id === unit ? 'st-row on' : 'st-row'} onClick={() => setUnit(x.id)}>
                   <th scope="row"><button type="button" className="st-unit" aria-pressed={x.id === unit} onClick={() => setUnit(x.id)}><span style={{ display: 'block', fontWeight: 500, color: '#0A0A0A', fontSize: 15 }}>Unit {x.id}</span><span className="sub2" style={{ display: 'block' }}>{x.rack} · 50 kWh</span></button></th>
                   <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span className="trk" style={{ width: 96 }}><span className="hx-grow-x" style={{ '--k': i, width: x.pct + '%', background: '#0A0A0A' } as CSSProperties}></span></span><span>{x.pct}%</span></div></td>
                   <td>{x.stored} kWh</td>
-                  <td>+{x.kw.toFixed(1)} kW</td>
+                  <td className="tnum">{x.kw >= 0 ? '+' : '−'}{Math.abs(x.kw).toFixed(1)} kW</td>
                   <td>{x.temp} °C</td>
                   <td>{x.health}%</td>
                   <td style={x.spread > 20 ? { color: '#C62533' } : undefined}>{x.spread} mV</td>
@@ -452,10 +468,10 @@ export default function Storage() {
             <tfoot>
               <tr>
                 <th scope="row" style={{ textAlign: 'left', fontWeight: 500, color: '#0A0A0A', height: 56, padding: 0 }}>All units</th>
-                <td style={{ fontWeight: 500, height: 56 }}>56%</td>
-                <td style={{ fontWeight: 500, height: 56 }}>111.0 kWh</td>
-                <td style={{ fontWeight: 500, height: 56 }}>+30.0 kW</td>
-                <td style={{ fontWeight: 500, height: 56 }}>24 °C max</td>
+                <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{Math.round(L.soc)}%</td>
+                <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{L.stored.toFixed(1)} kWh</td>
+                <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{L.battery >= 0 ? '+' : '−'}{Math.abs(L.battery).toFixed(1)} kW</td>
+                <td className="tnum" style={{ fontWeight: 500, height: 56 }}>{Math.round(L.cellTemp)} °C max</td>
                 <td style={{ fontWeight: 500, height: 56 }}>97%</td>
                 <td style={{ height: 56 }}><br /></td>
                 <td style={{ height: 56 }}><br /></td>

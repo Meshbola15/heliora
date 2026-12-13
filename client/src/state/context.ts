@@ -14,6 +14,9 @@ export type Notice = {
   open: boolean
 }
 
+/** One line in the site activity log (equipment and weather events). */
+export type LogEntry = { id: string; title: string; body: string; time: string; to: string; source: string }
+
 export type ToastTone = 'info' | 'success' | 'error'
 export type Toast = { id: number; title: string; sub?: string; tone: ToastTone; action?: { label: string; run: () => void } }
 export type ToastInput = Omit<Toast, 'id' | 'tone'> & { tone?: ToastTone }
@@ -35,6 +38,8 @@ export type AppState = {
   markRead: (id: string) => void
   markAllRead: () => void
   openAlerts: number
+  /** Site activity log, newest first. */
+  activity: LogEntry[]
   toast: (t: ToastInput) => void
   paletteOpen: boolean
   setPaletteOpen: (v: boolean) => void

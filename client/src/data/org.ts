@@ -60,5 +60,6 @@ export const HARDWARE = {
   inverters: '4 × Tavrin TX-30 (30 kW)',
   battery: '4 × Strata S50 (50 kWh) in 2 racks',
   meter: 'Revenue-grade bidirectional, utility ID 0441-7762',
+  utility: 'Coastline Power',
   commissioned: '14 Mar 2022',
 }

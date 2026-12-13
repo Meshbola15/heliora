@@ -4,6 +4,8 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowUp, CalendarCheck, Copy, ExternalLink, Loader2, SearchX, X } from 'lucide-react'
 import { useMe } from '../state/auth'
+import { useLive } from '../state/live'
+import { CAPACITY_KWP, clock, inThisLight, withLive } from '../data/telemetry'
 import Seg from '../ui/Seg'
 import Menu from '../ui/Menu'
 import Tip from '../ui/Tip'
@@ -132,6 +134,7 @@ function arrowNav(e: KeyboardEvent<HTMLElement>, sel: string) {
 
 export default function Overview() {
   const me = useMe()
+  const L = useLive()
   const ready = usePageReady('overview')
   const navigate = useNavigate()
   const { booked, book, unbook, toast } = useApp()
@@ -256,7 +259,8 @@ export default function Overview() {
   }
 
   const query = q.toLowerCase().trim()
-  const filtered = STRINGS.filter((s) => {
+  const expNow = inThisLight(L, EXPECTED)
+  const filtered = withLive(STRINGS, L).filter((s) => {
     if (tab === 'att' && !s.bad) return false
     if (tab === 'ok' && s.bad) return false
     if (!query) return true
@@ -270,7 +274,7 @@ export default function Overview() {
       })
     : filtered
   const rows = list.map((s) => {
-    const pct = Math.round((s.now / EXPECTED - 1) * 100)
+    const pct = Math.round((s.now / expNow - 1) * 100)
     const isB = !!booked[s.id]
     let status = 'Normal'
     let stCls = 'chip cn'
@@ -278,7 +282,7 @@ export default function Overview() {
     return {
       id: s.id, where: s.roof + ' · ' + s.inv, now: s.now.toFixed(1), today: s.today.toFixed(1), temp: s.temp,
       w: (s.now / 10 * 100).toFixed(0) + '%', barColor: s.bad ? '#E5484D' : '#BDBDBD',
-      vs: signed(pct) + '%', vsTip: s.now.toFixed(1) + ' kW against ' + EXPECTED + ' kW expected at 812 W/m²',
+      vs: signed(pct) + '%', vsTip: s.now.toFixed(1) + ' kW against ' + expNow.toFixed(1) + ' kW expected at ' + Math.round(L.irradiance) + ' W/m²',
       bad: !!s.bad, ok: !s.bad,
       cleaned: s.days + ' days ago', cleanColor: s.days > 60 ? '#C62533' : '#0A0A0A',
       status, stCls,
@@ -349,12 +353,12 @@ export default function Overview() {
         <section className="card" aria-label="Solar output now" style={{ flex: '1.75 1 520px', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <span className="ct">Solar output now</span>
-            <span className="mini"><span className="ldot hx-live" />Live · 13:40</span>
+            <span className="mini"><span className="ldot hx-live" />Live · {clock(L.t)}</span>
           </div>
           {!ready ? sk : <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big"><CountUp value={86.4} decimals={1} /><span className="unit">kW</span></span>
-            <span className="mini">72% of 120 kWp</span>
+            <span className="big"><CountUp value={L.solar} decimals={1} /><span className="unit">kW</span></span>
+            <span className="mini tnum">{Math.round((L.solar / CAPACITY_KWP) * 100)}% of {CAPACITY_KWP} kWp</span>
           </div>
           <div style={{ marginTop: 16 }}>
             {needsCleaning && (
@@ -365,9 +369,9 @@ export default function Overview() {
             )}
           </div>
           <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 20 }}>
-            <div className="fc"><div className="fl">Site load</div><div className="fv">51.0 kW</div></div>
-            <div className="fc"><div className="fl">Battery · 56%</div><div className="fv">+30.0 kW</div></div>
-            <div className="fc"><div className="fl">Grid export</div><div className="fv">5.4 kW</div></div>
+            <div className="fc"><div className="fl">Site load</div><div className="fv"><CountUp value={L.load} decimals={1} duration={600} /> kW</div></div>
+            <div className="fc"><div className="fl">Battery · {Math.round(L.soc)}%</div><div className="fv">{L.battery >= 0 ? '+' : '−'}<CountUp value={Math.abs(L.battery)} decimals={1} duration={600} /> kW</div></div>
+            <div className="fc"><div className="fl">{L.grid >= 0 ? 'Grid export' : 'Grid import'}</div><div className="fv"><CountUp value={Math.abs(L.grid)} decimals={1} duration={600} /> kW</div></div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'auto', paddingTop: 22 }}>
             {needsCleaning && (
@@ -405,7 +409,7 @@ export default function Overview() {
             <span style={maxLabel}>587 kWh expected</span>
           </div>
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-            <span className="big"><CountUp value={364} /><span className="unit">kWh</span></span>
+            <span className="big"><CountUp value={L.today.solar} /><span className="unit">kWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="ddn">{trendSvg}</span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 638 kWh forecast</span></div>
           </div>
           </>}
@@ -426,7 +430,7 @@ export default function Overview() {
             <span style={maxLabel}>245 kWh by midnight</span>
           </div>
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-            <span className="big"><CountUp value={168} /><span className="unit">kWh</span></span>
+            <span className="big"><CountUp value={L.today.import} /><span className="unit">kWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="dup">{trendSvg}</span><span className="pct">−12%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 191 kWh last Saturday</span></div>
           </div>
           </>}
@@ -478,8 +482,8 @@ export default function Overview() {
                     <span className="xl">{c.lab}</span>
                   </button>
                 ))}
-                <span className="nowl" style={{ left: '54.17%', height: 300 }} />
-                <span className="nowc" style={{ left: '54.17%' }}>Now · 13:40</span>
+                <span className="nowl" style={{ left: Math.min(100, ((L.t / 3600 - 5) / 16) * 100) + '%', transition: 'left 1s linear', height: 300 }} />
+                <span className="nowc" style={{ left: Math.min(100, ((L.t / 3600 - 5) / 16) * 100) + '%', transition: 'left 1s linear' }}>Now · {clock(L.t)}</span>
               </div>
             </div>
           </div>
@@ -638,40 +642,50 @@ export default function Overview() {
 
         <section className="card" aria-label="Where today's energy went" style={{ flex: '1 1 380px', display: 'flex', flexDirection: 'column' }}>
           <div className="ct">Where today’s energy went</div>
-          <div className="cs">00:00 to 13:40</div>
+          <div className="cs">00:00 to {clock(L.t)}</div>
           {!ready ? sk : <>
+          {(() => {
+            const T = L.today
+            const made = T.solar, used = T.selfUsed + T.discharged + T.import
+            const pct = (x: number, of: number) => Math.round((x / of) * 100) + '%'
+            const row = (c: string, label: string, v: number, of: number) => (
+              <div className="lrow"><span className="sw" style={{ background: c }} /><span>{label}</span><span className="v tnum">{Math.round(v)} kWh</span><span className="p tnum">{pct(v, of)}</span></div>
+            )
+            return <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big"><CountUp value={64} /><span className="unit">%</span></span>
+            <span className="big"><CountUp value={((T.selfUsed + T.discharged) / used) * 100} /><span className="unit">%</span></span>
             <span style={{ fontSize: 14.5, color: '#4D4D4D', maxWidth: 220, lineHeight: 1.4 }}>of site load met by solar and battery</span>
           </div>
 
           <div style={{ marginTop: 28 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Solar produced</span><span className="tnum" style={{ color: '#4D4D4D' }}>364 kWh</span></div>
-            <div className="sbar" role="img" aria-label="Solar went 77% to the site, 20% to the battery, 3% to the grid">
-              <span className="sseg hx-grow-x" style={{ flex: '282 1 0', background: '#0A0A0A', ...kStyle(0) }} />
-              <span className="sseg hx-grow-x" style={{ flex: '71 1 0', background: '#1FE88A', ...kStyle(1) }} />
-              <span className="sseg hx-grow-x" style={{ flex: '11 1 0', background: '#C9C9C9', ...kStyle(2) }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Solar produced</span><span className="tnum" style={{ color: '#4D4D4D' }}>{Math.round(made)} kWh</span></div>
+            <div className="sbar" role="img" aria-label={`Solar went ${pct(T.selfUsed, made)} to the site, ${pct(T.charged, made)} to the battery, ${pct(T.export, made)} to the grid`}>
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: '#0A0A0A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(0) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.charged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(1) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.export} 1 0`, background: '#C9C9C9', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(2) }} />
             </div>
             <div style={{ marginTop: 8 }}>
-              <div className="lrow"><span className="sw" style={{ background: '#0A0A0A' }} /><span>To the site</span><span className="v">282 kWh</span><span className="p">77%</span></div>
-              <div className="lrow"><span className="sw" style={{ background: '#1FE88A' }} /><span>Into the battery</span><span className="v">71 kWh</span><span className="p">20%</span></div>
-              <div className="lrow"><span className="sw" style={{ background: '#C9C9C9' }} /><span>Exported</span><span className="v">11 kWh</span><span className="p">3%</span></div>
+              {row('#0A0A0A', 'To the site', T.selfUsed, made)}
+              {row('#1FE88A', 'Into the battery', T.charged, made)}
+              {row('#C9C9C9', 'Exported', T.export, made)}
             </div>
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Site used</span><span className="tnum" style={{ color: '#4D4D4D' }}>470 kWh</span></div>
-            <div className="sbar" role="img" aria-label="Site load came 60% from solar, 4% from the battery, 36% from the grid">
-              <span className="sseg hx-grow-x" style={{ flex: '282 1 0', background: '#0A0A0A', ...kStyle(3) }} />
-              <span className="sseg hx-grow-x" style={{ flex: '20 1 0', background: '#1FE88A', ...kStyle(4) }} />
-              <span className="sseg hx-grow-x" style={{ flex: '168 1 0', background: '#C9C9C9', ...kStyle(5) }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Site used</span><span className="tnum" style={{ color: '#4D4D4D' }}>{Math.round(used)} kWh</span></div>
+            <div className="sbar" role="img" aria-label={`Site load came ${pct(T.selfUsed, used)} from solar, ${pct(T.discharged, used)} from the battery, ${pct(T.import, used)} from the grid`}>
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: '#0A0A0A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(3) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.discharged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(4) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.import} 1 0`, background: '#C9C9C9', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(5) }} />
             </div>
             <div style={{ marginTop: 8 }}>
-              <div className="lrow"><span className="sw" style={{ background: '#0A0A0A' }} /><span>From solar</span><span className="v">282 kWh</span><span className="p">60%</span></div>
-              <div className="lrow"><span className="sw" style={{ background: '#1FE88A' }} /><span>From the battery</span><span className="v">20 kWh</span><span className="p">4%</span></div>
-              <div className="lrow"><span className="sw" style={{ background: '#C9C9C9' }} /><span>From the grid</span><span className="v">168 kWh</span><span className="p">36%</span></div>
+              {row('#0A0A0A', 'From solar', T.selfUsed, used)}
+              {row('#1FE88A', 'From the battery', T.discharged, used)}
+              {row('#C9C9C9', 'From the grid', T.import, used)}
             </div>
           </div>
+            </>
+          })()}
           <p className="why" style={{ marginTop: 'auto', paddingTop: 20 }}><b>Why:</b> the battery hit its 20% floor at 01:00, so the grid carried the site until solar took over at 09:20.</p>
           </>}
         </section>
@@ -681,7 +695,7 @@ export default function Overview() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px 24px' }}>
           <div>
             <div className="ct">Strings</div>
-            <div className="cs">12 strings · 4 inverters · 300 panels. Output is compared with what each string should make in this light. Updated 13:40.</div>
+            <div className="cs">12 strings · 4 inverters · 300 panels. Output is compared with what each string should make in this light. Updated {clock(L.t, true)}.</div>
           </div>
         </div>
         {!ready ? <CardSkeleton rows={6} /> : <>

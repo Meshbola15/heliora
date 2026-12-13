@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Bell, Check, CheckCheck, ChevronDown, Cpu, Keyboard, LogOut, MonitorSmartphone, Receipt, Search, Settings2, UserRound, Users } from 'lucide-react'
 import { ORG, SITES } from '../data/org'
 import { ago, useAuth, useMe } from '../state/auth'
+import { useLive } from '../state/live'
+import { clock, secondsSince } from '../data/telemetry'
 import { useApp, type Notice, type NoticeKind } from '../state/context'
 import Popover from '../ui/Popover'
 import Seg from '../ui/Seg'
@@ -67,20 +69,22 @@ function SiteSwitcher() {
 }
 
 function Live() {
-  const n = useTicker()
-  const s = n % 30
-  const syncing = s === 29
+  useTicker()
+  const L = useLive()
+  const s = secondsSince(L.at)
+  // A sample is due every 5 s; past 12 s without one, say so rather than pretend.
+  const late = s > 12
   return (
-    <span className="mini hx-livechip" title="Telemetry refreshes every 30 seconds">
-      <span className={syncing ? 'ldot' : 'ldot hx-live'} style={syncing ? { background: '#D97706' } : undefined} />
-      <span className="tnum">{syncing ? 'Syncing…' : s < 2 ? 'Live · just now' : `Live · ${s}s ago`}</span>
+    <span className="mini hx-livechip" title={`Site time ${clock(L.t, true)} · telemetry every 5 seconds`}>
+      <span className={late ? 'ldot' : 'ldot hx-live'} style={late ? { background: '#D97706' } : undefined} />
+      <span className="tnum">{late ? `Delayed · ${s}s` : s < 2 ? 'Live · just now' : `Live · ${s}s ago`}</span>
     </span>
   )
 }
 
 function Notifications() {
-  const { notices, markRead, markAllRead, openAlerts } = useApp()
-  const [tab, setTab] = useState<'all' | 'alert' | 'unread'>('all')
+  const { notices, markRead, markAllRead, openAlerts, activity } = useApp()
+  const [tab, setTab] = useState<'all' | 'alert' | 'unread' | 'log'>('all')
   const navigate = useNavigate()
   const unread = notices.filter((n) => !n.read).length
   const list = notices.filter((n) => (tab === 'all' ? true : tab === 'alert' ? n.kind === 'alert' : !n.read))
@@ -109,7 +113,21 @@ function Notifications() {
             </button>
           </div>
           <Seg className="hx-ntf-tabs" label="Filter notifications" value={tab} onChange={setTab}
-            options={[{ value: 'all', label: 'All' }, { value: 'alert', label: 'Alerts' }, { value: 'unread', label: `Unread${unread ? ` · ${unread}` : ''}` }]} />
+            options={[{ value: 'all', label: 'All' }, { value: 'alert', label: 'Alerts' }, { value: 'unread', label: `Unread${unread ? ` · ${unread}` : ''}` }, { value: 'log', label: 'Activity' }]} />
+          {tab === 'log' ? (
+            <div className="hx-ntf-list" aria-live="polite">
+              {activity.map((a) => (
+                <button key={a.id} type="button" className="hx-mi hx-ntf-item hx-log" onClick={() => { close(); navigate(a.to, { viewTransition: true }) }}>
+                  <span className="hx-log-time tnum">{a.time}</span>
+                  <span className="hx-ntf-txt">
+                    <span className="hx-ntf-title">{a.title}</span>
+                    <span className="hx-ntf-body">{a.body}</span>
+                    <span className="hx-ntf-time">{a.source}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
           <div className="hx-ntf-list">
             {list.length === 0 && <Empty icon={<CheckCheck size={20} />} title="You’re all caught up" body="New alerts from Westgate Depot will show up here." />}
             {list.map((n) => {
@@ -126,6 +144,7 @@ function Notifications() {
               )
             })}
           </div>
+          )}
           <div className="hx-ntf-foot">
             <Link to="/settings#alerts" viewTransition onClick={close} className="hx-mi" style={{ width: 'auto', minHeight: 36 }}><Settings2 size={15} />Alert rules</Link>
             <span style={{ fontSize: 12.5, color: '#9A9A9A', paddingRight: 10 }}>Emails go to 3 people</span>

@@ -11,6 +11,8 @@ import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { CLEANING_DAY, SOILED, useApp } from '../state/context'
 import { CONTRACTOR } from '../data/org'
 import { useMe } from '../state/auth'
+import { useLive } from '../state/live'
+import { clock, INVERTERS, STRING_IDS } from '../data/telemetry'
 
 type DayRow = [number, number, number, string, string, string, string]
 type MonthRow = [string, string, number, number, number, number, number]
@@ -98,6 +100,14 @@ const LOSS_TOTAL = 2060
 export default function Production() {
   const ME = useMe()
   const ready = usePageReady('production')
+  const L = useLive()
+  // Each inverter is the sum of its three strings, so these always agree with the Strings page.
+  const invs: Inv[] = INVS.map((v) => {
+    const idx = INVERTERS[v.id as keyof typeof INVERTERS]
+    const now = idx.reduce<number>((a, i) => a + L.strings[STRING_IDS[i]].now, 0)
+    const today = idx.reduce<number>((a, i) => a + L.strings[STRING_IDS[i]].today, 0)
+    return { ...v, now: Math.round(now * 10) / 10, dec: Math.round(v.dec + (today - v.today)), today: Math.round(today * 10) / 10 }
+  })
   const navigate = useNavigate()
   const { booked, book, unbook, toast } = useApp()
   const [period, setPeriod] = useState<Period>('day')
@@ -263,7 +273,7 @@ export default function Production() {
     onFocus: () => setHov(i), onBlur: () => setHov(null),
   })
 
-  const rows = INVS.slice()
+  const rows = invs.slice()
   if (sort) {
     const { key, dir } = sort
     rows.sort((a, b) => {
@@ -286,10 +296,10 @@ export default function Production() {
       <div className="hrow">
         <section className="card stat" aria-label="December so far">
           <span className="ct">December so far</span>
-          <span className="cs">1–12 Dec, today until 13:40</span>
+          <span className="cs">1–12 Dec, today until {clock(L.t)}</span>
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big"><CountUp value={6.7} decimals={1} /><span className="unit">MWh</span></span>
+            <span className="big"><CountUp value={6.7 + (L.today.solar - 364) / 1000} decimals={2} /><span className="unit">MWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8l5.5 6 3.5-3.5L19 16M19 16h-4.5M19 16v-4.5" /></svg></span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>vs 7.3 MWh forecast</span></div>
           </div>
           )}
@@ -309,7 +319,7 @@ export default function Production() {
           <span className="cs">Highest 1-minute reading</span>
           {!ready ? sk : (
           <div style={{ marginTop: 'auto', paddingTop: 18 }}>
-            <span className="big"><CountUp value={90.2} decimals={1} /><span className="unit">kW</span></span>
+            <span className="big"><CountUp value={Math.max(90.2, L.solar)} decimals={1} /><span className="unit">kW</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}><span className="mini">12:24</span><span style={{ fontSize: 14.5, color: '#6B6B6B' }}>75% of 120 kWp</span></div>
           </div>
           )}
@@ -429,7 +439,7 @@ export default function Production() {
       <div className="hrow">
         <section className="card" aria-label="By inverter" style={{ flex: '1.55 1 620px' }}>
           <div className="ct">By inverter</div>
-          <div className="cs">Four 30 kW inverters, three strings each. Performance ratio is for December. Updated 13:40.</div>
+          <div className="cs">Four 30 kW inverters, three strings each. Performance ratio is for December. Updated {clock(L.t, true)}.</div>
           {!ready ? <CardSkeleton rows={5} /> : (
           <div style={{ overflowX: 'auto', marginTop: 12 }}>
             <table className="t" style={{ minWidth: 700 }}>

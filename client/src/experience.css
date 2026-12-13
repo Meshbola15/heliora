@@ -265,3 +265,8 @@ button:hover .hx-nudge, a:hover .hx-nudge { transform: translateX(3px); }
 .hx-keys-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #F0F0F0; font-size: 14.5px; }
 .hx-keys-row kbd { font-family: inherit; font-size: 12.5px; min-width: 24px; height: 24px; padding: 0 7px; margin-left: 4px; border-radius: 7px; background: #F4F4F4; border: 1px solid #E6E6E6; display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 760px) { .hx-head { position: static; margin: 0; padding: 0; } .hx-chord { display: none; } }
+
+/* Activity log rows: time gutter instead of an icon */
+.hx-log { align-items: flex-start; }
+.hx-log-time { flex: none; width: 44px; padding-top: 1px; font-size: 13px; color: #6B6B6B; }
+.hx-log:first-child { animation: hx-rise 420ms var(--hx-ease) both; }
