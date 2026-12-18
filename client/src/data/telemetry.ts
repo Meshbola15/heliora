@@ -122,8 +122,8 @@ export function step(s: Telemetry, dt: number, at: number): { next: Telemetry; e
     const p = on ? dt / (i === 0 ? 900 : 300) : dt / (i === 0 ? 240 : 520)
     if (Math.random() >= p) return on
     events.push(on
-      ? { id: `rack-${s.seq}-${i}`, title: `Compressor rack ${i + 1} cycled off`, body: `${ROOMS[i]} back at set point (${SETPOINT[i]}). Site load down ${RACK_KW[i].toFixed(1)} kW.`, to: '/', level: 'log' }
-      : { id: `rack-${s.seq}-${i}`, title: `Compressor rack ${i + 1} started`, body: `${ROOMS[i]} rose to ${i === 2 ? '+3.' + (1 + Math.floor(Math.random() * 6)) : '−' + (20.4 + Math.random() * 0.6).toFixed(1)} °C after dock door ${DOORS[Math.floor(Math.random() * DOORS.length)]} opened. Site load up ${RACK_KW[i].toFixed(1)} kW.`, to: '/', level: 'log' })
+      ? { id: `rack-${s.seq}-${i}`, title: `Compressor rack ${i + 1} cycled off`, body: `${ROOMS[i]} back at set point (${SETPOINT[i]}). Site load down ${RACK_KW[i].toFixed(1)} kW.`, to: '/overview', level: 'log' }
+      : { id: `rack-${s.seq}-${i}`, title: `Compressor rack ${i + 1} started`, body: `${ROOMS[i]} rose to ${i === 2 ? '+3.' + (1 + Math.floor(Math.random() * 6)) : '−' + (20.4 + Math.random() * 0.6).toFixed(1)} °C after dock door ${DOORS[Math.floor(Math.random() * DOORS.length)]} opened. Site load up ${RACK_KW[i].toFixed(1)} kW.`, to: '/overview', level: 'log' })
     return !on
   })
   const load = BASE_LOAD + racks.reduce((a, on, i) => a + (on ? RACK_KW[i] : 0), 0) + gauss() * 0.35
@@ -141,7 +141,7 @@ export function step(s: Telemetry, dt: number, at: number): { next: Telemetry; e
 
   const crossed = [60, 70, 80, 90, 100].find((m) => s.soc < m && soc >= m)
   if (crossed) events.push({ id: `soc-${crossed}`, title: crossed === 100 ? 'Battery full' : `Battery reached ${crossed}%`, body: crossed === 100 ? `200 kWh stored at ${hhmm}. Surplus solar now exports to the grid.` : `${Math.round(stored)} kWh stored, charging at ${battery.toFixed(1)} kW from solar.`, to: '/storage', level: 'notice' })
-  if (s.grid >= 0 && grid < -0.5) events.push({ id: `imp-${s.seq}`, title: 'Grid import started', body: `Site load (${load.toFixed(1)} kW) is above solar (${solar.toFixed(1)} kW) and the battery is ${atFloor ? 'at its floor' : 'covering what it can'}.`, to: '/', level: 'notice' })
+  if (s.grid >= 0 && grid < -0.5) events.push({ id: `imp-${s.seq}`, title: 'Grid import started', body: `Site load (${load.toFixed(1)} kW) is above solar (${solar.toFixed(1)} kW) and the battery is ${atFloor ? 'at its floor' : 'covering what it can'}.`, to: '/overview', level: 'notice' })
 
   const hrs = dt / 3600
   const today = {

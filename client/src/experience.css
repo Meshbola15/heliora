@@ -202,8 +202,10 @@ html { scroll-behavior: smooth; }
 
 /* ---------- Intro, signed out, non-live site --------------------------- */
 .hx-intro { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: grid; place-items: center; cursor: pointer; }
-.hx-intro.out { animation: hx-intro-out 700ms var(--hx-ease-io) forwards; }
-@keyframes hx-intro-out { to { opacity: 0; visibility: hidden; transform: scale(1.02); } }
+/* The sun opens: a round hole grows out of the mark until the page is clear. */
+@property --hx-hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.hx-intro.out { pointer-events: none; animation: hx-intro-out 1.1s cubic-bezier(.7, 0, .2, 1) forwards; -webkit-mask: radial-gradient(circle at 50% calc(50% - 46px), transparent var(--hx-hole), #000 calc(var(--hx-hole) + 1px)); mask: radial-gradient(circle at 50% calc(50% - 46px), transparent var(--hx-hole), #000 calc(var(--hx-hole) + 1px)); }
+@keyframes hx-intro-out { to { --hx-hole: 120vmax; } }
 .hx-intro-mark { width: 88px; height: 88px; border-radius: 50%; background: #1FE88A; display: grid; place-items: center; animation: hx-pop-in 700ms var(--hx-spring) both; }
 .hx-intro-mark .sun { transform: translateY(10px); opacity: 0; animation: hx-sun 900ms var(--hx-ease) 250ms forwards; }
 @keyframes hx-sun { to { transform: translateY(0); opacity: 1; } }

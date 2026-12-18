@@ -11,7 +11,7 @@ const COPY = {
 
 export default function SignedOut() {
   const { user, lastSignOut } = useAuth()
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to="/overview" replace />
   const c = COPY[lastSignOut ?? 'manual']
   return (
     <AuthLayout>

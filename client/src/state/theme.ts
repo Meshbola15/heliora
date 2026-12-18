@@ -16,6 +16,12 @@ const read = (): ThemePref => {
 let pref: ThemePref = read()
 const resolve = (p: ThemePref): Theme => (p === 'system' ? (media.matches ? 'dark' : 'light') : p)
 
+// Remember where the last press was, so the new theme can open from there.
+window.addEventListener('pointerdown', (e) => {
+  document.documentElement.style.setProperty('--hx-ox', `${e.clientX}px`)
+  document.documentElement.style.setProperty('--hx-oy', `${e.clientY}px`)
+}, { passive: true, capture: true })
+
 function apply(animate: boolean) {
   const next = resolve(pref)
   const root = document.documentElement

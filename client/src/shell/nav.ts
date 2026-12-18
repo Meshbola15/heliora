@@ -3,7 +3,7 @@ import { BarChart3, BatteryMedium, Grid3x3, LayoutGrid, Receipt, Settings2, Wayp
 export type NavItem = { to: string; label: string; icon: LucideIcon; group: 'Monitor' | 'Account'; hint: string; key: string }
 
 export const NAV: NavItem[] = [
-  { to: '/', label: 'Overview', icon: LayoutGrid, group: 'Monitor', hint: 'Today at a glance', key: 'G O' },
+  { to: '/overview', label: 'Overview', icon: LayoutGrid, group: 'Monitor', hint: 'Today at a glance', key: 'G O' },
   { to: '/production', label: 'Production', icon: BarChart3, group: 'Monitor', hint: 'Yield, performance ratio, losses', key: 'G P' },
   { to: '/storage', label: 'Storage', icon: BatteryMedium, group: 'Monitor', hint: 'Battery charge, health, reserve', key: 'G B' },
   { to: '/strings', label: 'Strings', icon: Waypoints, group: 'Monitor', hint: '12 strings across 4 roofs', key: 'G S' },

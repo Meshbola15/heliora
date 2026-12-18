@@ -139,8 +139,8 @@
 .hx-theme-seg .segb { height: 30px; padding: 0 11px; display: inline-flex; align-items: center; }
 .hx-theme-seg .hx-thumb { top: 3px; bottom: 3px; }
 
-/* A quick crossfade between themes, instead of the page-level slide. */
-@keyframes hx-theme-out { to { opacity: 0; } }
-@keyframes hx-theme-in { from { opacity: 0; } }
-.hx-theme-swap::view-transition-old(root), .hx-theme-swap::view-transition-old(hx-page) { animation: hx-theme-out .35s ease both; }
-.hx-theme-swap::view-transition-new(root), .hx-theme-swap::view-transition-new(hx-page) { animation: hx-theme-in .35s ease both; }
+/* The new theme opens as a circle from wherever it was switched. */
+@keyframes hx-theme-open { from { clip-path: circle(0 at var(--hx-ox, 90%) var(--hx-oy, 4%)); } to { clip-path: circle(150vmax at var(--hx-ox, 90%) var(--hx-oy, 4%)); } }
+.hx-theme-swap .hx-main { view-transition-name: none; }
+.hx-theme-swap::view-transition-old(root) { animation: none; }
+.hx-theme-swap::view-transition-new(root) { animation: hx-theme-open .9s cubic-bezier(.6, 0, .2, 1) both; mix-blend-mode: normal; }

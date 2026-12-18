@@ -8,7 +8,7 @@ import { ErrorNote } from '../ui/Layout'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function Login() {
-  const { user, signIn, signInSso } = useAuth()
+  const { user, signIn, signInSso, signOut } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [email, setEmail] = useState('')
@@ -21,6 +21,22 @@ export default function Login() {
   const [locked, setLocked] = useState(false)
   const [touched, setTouched] = useState(false)
 
+  // The site opens here even with a live session: offer to carry on, or switch account.
+  const [resume, setResume] = useState(!!user && !params.get('next'))
+
+  if (user && resume) {
+    return (
+      <AuthLayout>
+        <div className="au-eyebrow">Welcome back</div>
+        <h1 className="au-h">Good to see you, {user.name.split(' ')[0]}</h1>
+        <p className="au-sub">You’re still signed in as <b>{user.email}</b>.</p>
+        <div className="au-actions">
+          <button type="button" className="btn1 au-btn" autoFocus onClick={() => navigate(nextPath(params), { viewTransition: true })}>Continue to dashboard<ArrowRight size={18} className="hx-nudge" /></button>
+          <button type="button" className="btn2 au-sso" style={{ marginTop: 0 }} onClick={() => { setResume(false); signOut() }}>Use a different account</button>
+        </div>
+      </AuthLayout>
+    )
+  }
   if (user) return <Navigate to={nextPath(params)} replace />
 
   const emailErr = touched && !EMAIL.test(email.trim()) ? (email.trim() ? 'Enter a full email address, like name@northvale.co.' : 'Enter your work email.') : null

@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="preloading">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <!-- Loaded without blocking, so the preloader can paint first. -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F4F7F5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E1110" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Solar and battery monitoring: production, storage, strings and savings for every site in one place." />
     <title>Heliora</title>
     <script>
       // Set the theme before first paint so a dark visit never flashes light.
@@ -17,8 +21,73 @@
         document.documentElement.dataset.theme = t
       } catch (e) {}
     </script>
+    <style>
+      /* Preloader: the sun rises over the horizon while a string of 12 cells
+         charges. Inline so it shows before the app arrives; src/shell/preload.ts
+         clears it. --k scales every duration. */
+      @property --pl-hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+      #preload { --k: 1; --bg-pl: #F4F7F5; --ink: #0A0A0A; --cell: #DAE0DC; position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: var(--bg-pl); color: var(--ink); font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
+      [data-theme='dark'] #preload { --bg-pl: #0E1110; --ink: #F2F5F3; --cell: #262C29; }
+      #preload.quick { --k: .5; }
+      .pl { display: flex; flex-direction: column; align-items: center; }
+      .pl-scene { width: 220px; height: auto; display: block; }
+      .pl-sun { animation: pl-rise calc(1100ms * var(--k)) cubic-bezier(.22, 1, .36, 1) calc(250ms * var(--k)) both; }
+      .pl-line { transform-origin: 120px 100px; animation: pl-line calc(700ms * var(--k)) cubic-bezier(.22, 1, .36, 1) both; }
+      .pl-ray { stroke-dasharray: 1; animation: pl-ray calc(450ms * var(--k)) cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc((800ms + var(--i) * 90ms) * var(--k)); }
+      .pl-word { margin-top: 14px; font-size: 40px; line-height: 1.15; letter-spacing: -.03em; animation: pl-word calc(800ms * var(--k)) cubic-bezier(.22, 1, .36, 1) calc(500ms * var(--k)) both; }
+      .pl-cells { display: flex; gap: 5px; margin-top: 24px; }
+      .pl-cells i { width: 13px; height: 9px; border-radius: 3px; background: var(--cell); animation: pl-cell calc(380ms * var(--k)) ease-out forwards; animation-delay: calc((350ms + var(--i) * 140ms) * var(--k)); }
+      /* The last three cells wait for the page itself. */
+      .pl-cells i:nth-child(n+10) { animation: none; }
+      #preload.ready .pl-cells i:nth-child(n+10) { animation: pl-cell 200ms ease-out forwards; animation-delay: calc((var(--i) - 9) * 60ms); }
+      #preload.out { pointer-events: none; animation: pl-open 1.1s cubic-bezier(.7, 0, .2, 1) forwards; -webkit-mask: radial-gradient(circle at 50% var(--pl-y, 50%), transparent var(--pl-hole), #000 calc(var(--pl-hole) + 1px)); mask: radial-gradient(circle at 50% var(--pl-y, 50%), transparent var(--pl-hole), #000 calc(var(--pl-hole) + 1px)); }
+      @keyframes pl-rise { from { transform: translateY(50px); } }
+      @keyframes pl-line { from { transform: scaleX(0); } }
+      @keyframes pl-ray { from { stroke-dashoffset: 1; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+      @keyframes pl-word { from { opacity: 0; transform: translateY(12px); } }
+      @keyframes pl-cell { 50% { transform: translateY(-3px); } to { background: #1FE88A; } }
+      @keyframes pl-open { to { --pl-hole: 130vmax; } }
+      @keyframes pl-fade { to { opacity: 0; } }
+      /* Page entrances hold until the preloader opens. */
+      .preloading #root *, .preloading #root *::before, .preloading #root *::after { animation-play-state: paused !important; }
+      @media (prefers-reduced-motion: reduce) {
+        #preload * { animation: none !important; }
+        #preload.out { animation: pl-fade 200ms linear forwards; -webkit-mask: none; mask: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="preload" role="status" aria-label="Loading Heliora">
+      <div class="pl" aria-hidden="true">
+        <svg class="pl-scene" viewBox="0 0 240 110" fill="none">
+          <clipPath id="pl-sky"><path d="M0 0h240v95H0z" /></clipPath>
+          <g clip-path="url(#pl-sky)"><circle class="pl-sun" cx="120" cy="95" r="44" fill="#1FE88A" /></g>
+          <g stroke="currentColor" stroke-width="6" stroke-linecap="round">
+            <path class="pl-ray" style="--i:0" pathLength="1" d="M79 54 67.7 42.7" />
+            <path class="pl-ray" style="--i:1" pathLength="1" d="M120 37V21" />
+            <path class="pl-ray" style="--i:2" pathLength="1" d="M161 54l11.3-11.3" />
+            <path class="pl-line" d="M44 103h152" />
+          </g>
+        </svg>
+        <div class="pl-word">Heliora</div>
+        <div class="pl-cells"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i></div>
+      </div>
+    </div>
+    <script>
+      ;(function () {
+        var el = document.getElementById('preload')
+        el.dataset.t = performance.now()
+        try { if (sessionStorage.getItem('heliora:preloaded')) el.classList.add('quick') } catch (e) {}
+        // Never trap anyone behind the preloader if the app fails to start.
+        setTimeout(function () {
+          if (el.dataset.done) return
+          el.remove()
+          document.documentElement.classList.remove('preloading')
+          dispatchEvent(new Event('heliora:intro-out'))
+        }, 15000)
+      })()
+    </script>
+    <noscript><style>#preload { display: none !important; }</style><p style="padding: 24px">Heliora needs JavaScript to run. Turn it on and reload the page.</p></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

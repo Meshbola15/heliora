@@ -222,7 +222,7 @@ export default function Header() {
   return (
     <header className={scrolled ? 'hx-head scrolled' : 'hx-head'}>
       <div className="hx-head-l">
-        <Link to="/" viewTransition aria-label="Heliora home" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Link to="/overview" viewTransition aria-label="Heliora home" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Logo />
           <span className="hx-wordmark" style={{ fontSize: 27, fontWeight: 400, letterSpacing: '-0.03em' }}>Heliora</span>
         </Link>

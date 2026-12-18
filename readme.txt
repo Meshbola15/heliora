@@ -27,10 +27,26 @@ The other team members in src/data/org.ts can sign in with the same
 password.
 
 
+DEPLOYING (RENDER)
+------------------
+
+render.yaml describes a static site built from client/. Push to GitHub, then
+in Render choose New > Blueprint and pick this repository. Later pushes to
+the linked branch deploy automatically.
+
+It sets the Node version, the rewrite that makes page URLs work on refresh,
+long-term caching for /assets and basic security headers. No secrets are
+needed.
+
+Sign-in is simulated and the demo credentials ship in the page, so treat a
+deployed copy as a public demo.
+
+
 FOLDERS
 -------
 
   client/           the web app (everything below is inside client/)
+  render.yaml       Render deployment settings
   server/           empty, reserved for a future API (see "Server")
   package.json      root workspace; has `concurrently` for running
                     client and server together later
@@ -56,7 +72,7 @@ Styles
                            shortcut sheet, phone layout fixes.
 
 Pages  (pages/)
-  Overview.tsx  + .css     Today at a glance: live output, energy today,
+  Overview.tsx  + .css     (/overview) Today at a glance: live output, energy today,
                            grid import, hour-by-hour chart, weather, monthly
                            yield, where today's energy went, strings table.
   Production.tsx + .css    Yield by day/month/year, performance ratio,
@@ -75,8 +91,10 @@ Pages  (pages/)
 Sign-in  (auth/)
   AuthLayout.tsx           Shared layout: form on the left, product panel
                            on the right.
-  Login.tsx                Email and password, SSO button, remember me,
-                           lockout after 5 failed attempts.
+  Login.tsx                The first page of the site (/ leads here). Email
+                           and password, SSO button, remember me, lockout
+                           after 5 failed attempts. With a live session it
+                           offers to continue or switch account.
   Verify.tsx               Six-digit email code with resend cooldown.
   Forgot.tsx               Password reset request.
   SignedOut.tsx            Signed out / signed out everywhere / expired.
@@ -93,7 +111,11 @@ App frame  (shell/)
   nav.ts                   Page list, labels and keyboard shortcuts.
   CommandPalette.tsx       Cmd/Ctrl+K search for pages, strings and actions.
   Shortcuts.tsx            G-then-letter navigation, "/" and "?" shortcuts.
-  Intro.tsx                Short logo animation once per session.
+  preload.ts               Clears the preloader once the first page is
+                           ready. Its markup and styles are inline in
+                           client/index.html so it shows immediately.
+  Intro.tsx                Short logo animation after signing in, once per
+                           session.
   SiteState.tsx            Shown for sites that are not live yet.
 
 State  (state/)

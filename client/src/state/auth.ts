@@ -47,7 +47,7 @@ export function useMe() {
 /** Where to go after signing in: the page that sent you here, if it is one of ours. */
 export function nextPath(params: URLSearchParams) {
   const n = params.get('next')
-  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/'
+  return n && n !== '/' && n.startsWith('/') && !n.startsWith('//') ? n : '/overview'
 }
 
 /** "just now", "12 min ago", "3 h ago": relative, so it never disagrees with the site clock. */

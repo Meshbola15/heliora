@@ -1,11 +1,15 @@
 import './Overview.css'
-import { useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowUp, CalendarCheck, Copy, ExternalLink, Loader2, SearchX, X } from 'lucide-react'
 import { useMe } from '../state/auth'
 import { useLive } from '../state/live'
-import { CAPACITY_KWP, clock, inThisLight, withLive } from '../data/telemetry'
+import { clock, inThisLight, withLive } from '../data/telemetry'
+import { HOURS, IMPORT_TOTAL, pad, powerAt, SOLAR_TOTAL } from '../data/day'
+import DayHero from './overview/DayHero'
+import RunningTotal from './overview/RunningTotal'
+import { magnet, Rise, useFlip, useReveal } from '../ui/motion'
 import Seg from '../ui/Seg'
 import Menu from '../ui/Menu'
 import Tip from '../ui/Tip'
@@ -15,7 +19,6 @@ import { usePageReady, usePending, failOnce } from '../ui/hooks'
 import { useApp, SOILED, CLEANING_DAY } from '../state/context'
 import { CONTRACTOR } from '../data/org'
 
-type Hour = { h: number; p: number; f: number; l: number; b: number; g: number; why: string; now?: boolean; rest?: number; fc?: boolean }
 type Kind = 'sun' | 'part' | 'haze'
 type StringRec = { id: string; inv: string; roof: string; now: number; today: number; temp: number; days: number; bad?: boolean }
 type WHour = { t: string; k: Kind; temp: number; sun: number; kwh: number }
@@ -25,24 +28,6 @@ type SortKey = 'id' | 'now' | 'vs' | 'today' | 'days'
 type Bar = { cls: string; h: number | string }
 
 
-const HOURS: Hour[] = [
-  { h: 5, p: 0, f: 0, l: 22, b: 0, g: -22, why: 'Before sunrise. The battery was already at its 20% floor, so the grid covered the site.' },
-  { h: 6, p: 2, f: 2, l: 26, b: 0, g: -24, why: 'Sunrise at 06:12. Output was far below site load, so the grid made up the difference.' },
-  { h: 7, p: 13, f: 14, l: 34, b: 0, g: -21, why: 'Morning ramp-up, on forecast. The grid still covered most of the site.' },
-  { h: 8, p: 33, f: 34, l: 44, b: 0, g: -11, why: 'On forecast. Solar covered three quarters of site load.' },
-  { h: 9, p: 55, f: 56, l: 48, b: 7, g: 0, why: 'From 09:20 solar covered the whole site, and the surplus started charging the battery.' },
-  { h: 10, p: 58, f: 74, l: 50, b: 8, g: 0, why: 'A cloud band from 10:05 cut light levels. All 12 strings dropped together, so this is weather, not equipment.' },
-  { h: 11, p: 58, f: 86, l: 52, b: 6, g: 0, why: 'The same cloud band, clearing at 11:50. Output was 28 kWh short of forecast.' },
-  { h: 12, p: 88, f: 90, l: 50, b: 30, g: 8, why: 'Clear sky. The battery charged at its 30 kW limit and 8 kWh went to the grid.' },
-  { h: 13, p: 57, f: 88, l: 34, b: 20, g: 3, now: true, rest: 29, why: 'In progress, 40 of 60 minutes. Output is on forecast and the battery is charging at its 30 kW limit.' },
-  { h: 14, p: 78, f: 78, l: 52, b: 26, g: 0, fc: true, why: 'Forecast. The battery should reach 74% by 15:00.' },
-  { h: 15, p: 60, f: 60, l: 50, b: 10, g: 0, fc: true, why: 'Forecast. The battery should peak at 79% as output falls toward site load.' },
-  { h: 16, p: 38, f: 38, l: 46, b: -8, g: 0, fc: true, why: 'Forecast. Solar drops below site load around 15:50 and the battery takes over.' },
-  { h: 17, p: 16, f: 16, l: 40, b: -24, g: 0, fc: true, why: 'Forecast. The battery covers most of the site as output fades.' },
-  { h: 18, p: 2, f: 2, l: 34, b: -32, g: 0, fc: true, why: 'Forecast. Sunset at 18:04; the battery carries the site.' },
-  { h: 19, p: 0, f: 0, l: 30, b: -30, g: 0, fc: true, why: 'Forecast. The battery carries the site after dark.' },
-  { h: 20, p: 0, f: 0, l: 28, b: -23, g: -5, fc: true, why: 'Forecast. The battery reaches its 20% floor around 20:50, then the grid covers the night.' },
-]
 // [short, long, total MWh, used MWh, exported MWh, saved $]
 const MONTHS: [string, string, number, number, number, number][] = [
   ['Jan', 'January', 18.4, 16.7, 1.7, 3626], ['Feb', 'February', 17.6, 16.2, 1.4, 3500],
@@ -85,21 +70,6 @@ const WDAYS: WDay[] = [
 ]
 const EXPECTED = 7.4
 const PX = 2.4
-const PTS: [number, number][] = [
-  [4.5, 0],
-  ...HOURS.map((o): [number, number] => [o.h + 0.5, o.now ? o.p + (o.rest ?? 0) : o.p]),
-  [21.5, 0],
-]
-function powerAt(t: number): number {
-  for (let i = 0; i < PTS.length - 1; i++) {
-    if (t <= PTS[i + 1][0]) {
-      const a = PTS[i], b = PTS[i + 1]
-      return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])
-    }
-  }
-  return 0
-}
-function pad(n: number): string { return (n < 10 ? '0' : '') + n }
 function signed(n: number): string { return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) }
 function money(n: number): string { return '$' + n.toLocaleString('en-US') }
 
@@ -132,6 +102,19 @@ function arrowNav(e: KeyboardEvent<HTMLElement>, sel: string) {
   els[Math.max(0, Math.min(els.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))].focus()
 }
 
+/** Bars thicken towards the pointer. Written straight to the DOM: 64 bars, every pointer move. */
+function swell(e: PointerEvent<HTMLElement>) {
+  const box = e.currentTarget.getBoundingClientRect()
+  const bars = e.currentTarget.querySelectorAll<HTMLElement>('.q')
+  bars.forEach((b, i) => {
+    const x = ((Math.floor(i / 4) + (i % 4 + 0.5) / 4) / (bars.length / 4)) * box.width
+    b.style.setProperty('--near', Math.exp(-(((e.clientX - box.left - x) / 46) ** 2)).toFixed(3))
+  })
+}
+function calm(e: PointerEvent<HTMLElement>) {
+  e.currentTarget.querySelectorAll<HTMLElement>('.q').forEach((b) => b.style.setProperty('--near', '0'))
+}
+
 export default function Overview() {
   const me = useMe()
   const L = useLive()
@@ -151,6 +134,9 @@ export default function Overview() {
   const [bookPending, runBook] = usePending()
   const [reportPending, runReport] = usePending()
   const search = useRef<HTMLInputElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const tbody = useRef<HTMLTableSectionElement>(null)
+  useReveal(page, '.card, .ov-head')
 
   const tipH = hovH ?? hour
   const hcols = HOURS.map((o, i) => {
@@ -289,6 +275,7 @@ export default function Overview() {
       canBook: !!s.bad && !isB, isBooked: !!s.bad && isB, busy: busy.includes(s.id),
     }
   })
+  useFlip(tbody, ready + rows.map((r) => r.id).join())
   const clearFilters = () => { setTab('all'); setQ('') }
   const sortBy = (key: SortKey) => setSort((cur) => (cur && cur.key === key ? (cur.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }))
   const sortHead = (key: SortKey, label: string) => {
@@ -306,10 +293,21 @@ export default function Overview() {
     if (focusSearch) window.setTimeout(() => search.current?.focus({ preventScroll: true }), 450)
   }
 
+  const pickString = useCallback((id: string) => {
+    setTab('all'); setQ(id)
+    document.getElementById('strings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+  const describe = (id: string) => {
+    const s = withLive(STRINGS, L).find((x) => x.id === id)
+    if (!s) return null
+    const pct = Math.round((s.now / expNow - 1) * 100)
+    return <><b className="tnum">{s.id} · {s.now.toFixed(1)} kW now</b><span>{s.roof} · {s.bad ? (booked[s.id] ? 'cleaning ' + CLEANING_DAY : Math.abs(pct) + '% below expected') : 'normal'}</span></>
+  }
+
   const wDays = WDAYS.map((d, i) => {
     const sel = wday === i
     return {
-      ...d, w: Math.round(d.kwh / 700 * 100) + '%', sel, cls: sel ? 'wday on' : 'wday',
+      ...d, w: Math.round(d.kwh / 700 * 100) + '%', sel, cls: (sel ? 'wday on k-' : 'wday k-') + d.k,
       aria: d.full + ', ' + d.cond + ', high ' + d.hi + ', low ' + d.lo + ', ' + d.kwh + ' kilowatt hours expected',
       tip: d.full + ' · ' + d.cond + ' · ' + d.kwh + ' kWh · cloud ' + d.cloud + '%',
       pick: () => setWday(i),
@@ -327,8 +325,6 @@ export default function Overview() {
   const reportLabel = reportPending ? 'Generating…' : (report ? 'Report ready' : 'Day report')
   const empty = rows.length === 0
 
-  const dotStyle = (left: string, top: string, color: string): CSSProperties => ({ position: 'absolute', left, top, width: 11, height: 11, margin: '-5.5px 0 0 -5.5px', borderRadius: '50%', background: 'var(--n-ff)', border: '2px solid ' + color })
-  const maxLabel: CSSProperties = { position: 'absolute', right: 4, top: 2, fontSize: 13, color: 'var(--n-6b)' }
   const kStyle = (k: number) => ({ '--k': k }) as CSSProperties
   const flash = (key: string | number, children: ReactNode) => <span key={key} className="hx-flash">{children}</span>
   const trendSvg = (
@@ -337,11 +333,11 @@ export default function Overview() {
   const sk = <CardSkeleton rows={4} />
 
   return (
-    <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 14 }}>
+    <div className="ov" ref={page}>
+      <div className="ov-head">
         <div>
           <div style={{ fontSize: 15.5, color: 'var(--n-4d)' }}>Saturday, 12 December 2026</div>
-          <h1 style={{ margin: '8px 0 0', fontSize: 40, fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>Good afternoon, {me.name.split(' ')[0]}</h1>
+          <h1><Rise text={'Good afternoon, ' + me.name.split(' ')[0]} /></h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a className="circ" href="#strings" aria-label="Search strings" onClick={(e) => { e.preventDefault(); goStrings(true) }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg></a>
@@ -349,33 +345,16 @@ export default function Overview() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
-        <section className="card" aria-label="Solar output now" style={{ flex: '1.75 1 520px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <span className="ct">Solar output now</span>
-            <span className="mini"><span className="ldot hx-live" />Live · {clock(L.t)}</span>
-          </div>
-          {!ready ? sk : <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18, flexWrap: 'wrap' }}>
-            <span className="big"><CountUp value={L.solar} decimals={1} /><span className="unit">kW</span></span>
-            <span className="mini tnum">{Math.round((L.solar / CAPACITY_KWP) * 100)}% of {CAPACITY_KWP} kWp</span>
-          </div>
-          <div style={{ marginTop: 16 }}>
+      <DayHero booked={booked} describe={describe} onPick={pickString} alert={<>
             {needsCleaning && (
               <a className="dchip" href="#strings" style={{ color: 'var(--n-2b)' }} onClick={(e) => { e.preventDefault(); setTab('att'); goStrings() }}><span className="ddn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 6v7.5M12 18v.2" /></svg></span>S-07 and S-08 are 20–24% below expected · likely soiling<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
             )}
             {allBooked && (
               <span className="dchip"><span className="dup"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>Cleaning booked for S-07 and S-08 · Monday 14 Dec</span>
             )}
-          </div>
-          <div className="fs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 20 }}>
-            <div className="fc"><div className="fl">Site load</div><div className="fv"><CountUp value={L.load} decimals={1} duration={600} /> kW</div></div>
-            <div className="fc"><div className="fl">Battery · {Math.round(L.soc)}%</div><div className="fv">{L.battery >= 0 ? '+' : '−'}<CountUp value={Math.abs(L.battery)} decimals={1} duration={600} /> kW</div></div>
-            <div className="fc"><div className="fl">{L.grid >= 0 ? 'Grid export' : 'Grid import'}</div><div className="fv"><CountUp value={Math.abs(L.grid)} decimals={1} duration={600} /> kW</div></div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'auto', paddingTop: 22 }}>
+      </>} actions={<>
             {needsCleaning && (
-              <button className="btn1" disabled={bookPending} onClick={() => { void bookStrings(openIds) }}>
+              <button ref={magnet} className="btn1" disabled={bookPending} onClick={() => { void bookStrings(openIds) }}>
                 {bookPending
                   ? <><Loader2 size={20} className="hx-spin" />Booking…</>
                   : <><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-9.6z" /><path d="M9.5 14a2.6 2.6 0 0 0 2.5 2.5" /></svg>Book cleaning · {openCount} {openCount === 1 ? 'string' : 'strings'}</>}
@@ -390,24 +369,14 @@ export default function Overview() {
                 : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6.5 3.5h7l4 4v13h-11z" /><path d="M13.5 3.5v4h4M9 12.5h6M9 16h4" /></svg>}
               {reportLabel}
             </button>
-          </div>
-          </>}
-        </section>
+      </>} />
 
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
         <section className="card" aria-label="Energy today" style={{ flex: '1 1 290px', display: 'flex', flexDirection: 'column' }}>
           <span className="ct">Energy today</span>
           <span className="cs">Produced so far, then forecast to sunset</span>
           {!ready ? sk : <>
-          <div style={{ position: 'relative', height: 128, margin: '14px -4px 0' }}>
-            <svg viewBox="0 0 300 120" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-              <path d="M0 116 H300" style={{ stroke: 'var(--n-f0)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-              <path d="M0.0 116.0 C3.6 115.9 14.3 116.1 21.4 115.7 C28.6 115.3 35.7 114.8 42.9 113.5 C50.0 112.2 57.1 110.5 64.3 108.0 C71.4 105.6 78.6 102.1 85.7 98.9 C92.9 95.8 100.0 92.5 107.1 89.3 C114.3 86.1 121.4 83.8 128.6 79.7 C135.7 75.7 140.5 69.2 150.0 65.2 C159.5 61.2 179.8 57.3 185.7 55.7" fill="none" stroke="#16A34A" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} className="ov-draw" />
-              <path d="M185.7 55.7 C186.9 54.9 188.1 53.9 192.9 50.9 C197.6 48.0 207.1 41.8 214.3 38.0 C221.4 34.2 228.6 30.8 235.7 28.1 C242.9 25.3 250.0 23.3 257.1 21.8 C264.3 20.3 271.4 19.6 278.6 19.1 C285.7 18.6 296.4 18.8 300.0 18.8" fill="none" style={{ stroke: 'var(--n-a3)' }} strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
-              <path d="M185.7 0 V116" style={{ stroke: 'var(--n-c9)' }} strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <span className="hx-pop-in" style={{ ...dotStyle('61.9%', '46.4%', '#16A34A'), ...kStyle(40) }} />
-            <span style={maxLabel}>587 kWh expected</span>
-          </div>
+          <RunningTotal points={SOLAR_TOTAL} from={5} to={21} now={L.t / 3600} color="#16A34A" endLabel="587 kWh expected" label="Solar energy so far today, 364 kWh by 13:40 and 587 kWh expected by sunset" />
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
             <span className="big"><CountUp value={L.today.solar} /><span className="unit">kWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="ddn">{trendSvg}</span><span className="pct">−8%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 638 kWh forecast</span></div>
@@ -415,20 +384,11 @@ export default function Overview() {
           </>}
         </section>
 
-        <section className="card" aria-label="Grid import today" style={{ flex: '1 1 290px', display: 'flex', flexDirection: 'column' }}>
+        <section className="card" aria-label="Grid import today" style={{ '--s': 1, flex: '1 1 290px', display: 'flex', flexDirection: 'column' } as CSSProperties}>
           <span className="ct">Grid import today</span>
           <span className="cs">Bought from the grid since midnight</span>
           {!ready ? sk : <>
-          <div style={{ position: 'relative', height: 128, margin: '14px -4px 0' }}>
-            <svg viewBox="0 0 300 120" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-              <path d="M0 116 H300" style={{ stroke: 'var(--n-f0)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-              <path d="M0.0 116.0 C2.1 115.9 8.3 116.4 12.5 115.2 C16.7 113.6 20.8 109.2 25.0 106.2 C29.2 103.2 33.3 100.2 37.5 97.2 C41.7 94.3 45.8 91.3 50.0 88.3 C54.2 85.3 58.3 82.3 62.5 79.3 C66.7 76.3 70.8 73.5 75.0 70.3 C79.2 67.2 83.3 63.6 87.5 60.6 C91.7 57.5 95.8 54.2 100.0 52.0 C104.2 49.8 106.0 47.6 112.5 47.5 C124.3 47.5 161.1 47.5 170.8 47.5" fill="none" stroke="#E5484D" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} className="ov-draw" />
-              <path d="M170.8 47.5 C181.9 47.5 224.3 47.5 237.5 47.5 C241.7 47.5 245.8 47.5 250.0 47.5 C254.2 47.2 258.3 47.6 262.5 45.5 C266.7 43.4 270.8 38.3 275.0 34.9 C279.2 31.5 283.3 28.2 287.5 25.1 C291.7 22.0 297.9 17.6 300.0 16.1" fill="none" style={{ stroke: 'var(--n-a3)' }} strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="ov-fade" />
-              <path d="M170.8 0 V116" style={{ stroke: 'var(--n-c9)' }} strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <span className="hx-pop-in" style={{ ...dotStyle('56.9%', '39.6%', '#E5484D'), ...kStyle(40) }} />
-            <span style={maxLabel}>245 kWh by midnight</span>
-          </div>
+          <RunningTotal points={IMPORT_TOTAL} from={0} to={24} now={L.t / 3600} color="#E5484D" endLabel="245 kWh by midnight" label="Grid energy so far today, 168 kWh by 13:40 and 245 kWh expected by midnight" />
           <div style={{ marginTop: 'auto', paddingTop: 16 }}>
             <span className="big"><CountUp value={L.today.import} /><span className="unit">kWh</span></span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}><span className="dup">{trendSvg}</span><span className="pct">−12%</span><span style={{ fontSize: 14.5, color: 'var(--n-6b)' }}>vs 191 kWh last Saturday</span></div>
@@ -466,7 +426,8 @@ export default function Overview() {
               <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300, pointerEvents: 'none' }}>
                 <span className="gl" style={{ bottom: 0 }} /><span className="gl" style={{ bottom: 60 }} /><span className="gl" style={{ bottom: 120 }} /><span className="gl" style={{ bottom: 180 }} /><span className="gl" style={{ bottom: 240 }} />
               </div>
-              <div style={{ position: 'relative', display: 'flex' }} onKeyDown={(e) => arrowNav(e, 'button.col')}>
+              <div className="ov-hours" style={{ position: 'relative', display: 'flex' }} onPointerMove={swell} onPointerLeave={calm} onKeyDown={(e) => arrowNav(e, 'button.col')}>
+                <span className="ov-pick" style={{ width: 100 / HOURS.length + '%', transform: `translateX(${hour * 100}%)` }} />
                 {hcols.map((c, ci) => (
                   <button key={c.lab} className={c.cls} onClick={c.pick} aria-pressed={c.sel} aria-label={c.aria}
                     onMouseEnter={() => setHovH(ci)} onMouseLeave={() => setHovH(null)} onFocus={() => setHovH(ci)} onBlur={() => setHovH(null)}>
@@ -535,7 +496,7 @@ export default function Overview() {
             <div className="cs" style={{ marginTop: 2 }}>Sunlight and expected output per hour</div>
             <div className="fs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', marginTop: 12, flex: 1 }}>
               {WHOURS.map((w, wi) => (
-                <div className="wcell hx-pop-in" key={w.t} style={kStyle(wi * 3)}>
+                <div className={'wcell hx-pop-in k-' + w.k} key={w.t} style={kStyle(wi * 3)}>
                   <span className="wt">{w.t}</span>
                   <WeatherIcon kind={w.k} />
                   <span className="wv">{w.temp} °C</span>
@@ -657,12 +618,12 @@ export default function Overview() {
             <span style={{ fontSize: 14.5, color: 'var(--n-4d)', maxWidth: 220, lineHeight: 1.4 }}>of site load met by solar and battery</span>
           </div>
 
-          <div style={{ marginTop: 28 }}>
+          <div className="ov-split" style={{ marginTop: 28 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Solar produced</span><span className="tnum" style={{ color: 'var(--n-4d)' }}>{Math.round(made)} kWh</span></div>
             <div className="sbar" role="img" aria-label={`Solar went ${pct(T.selfUsed, made)} to the site, ${pct(T.charged, made)} to the battery, ${pct(T.export, made)} to the grid`}>
-              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(0) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.charged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(1) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.export} 1 0`, background: 'var(--n-c9)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(2) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', ...kStyle(0) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.charged} 1 0`, background: '#1FE88A', ...kStyle(1) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.export} 1 0`, background: 'var(--n-c9)', ...kStyle(2) }} />
             </div>
             <div style={{ marginTop: 8 }}>
               {row('var(--n-0a)', 'To the site', T.selfUsed, made)}
@@ -671,12 +632,12 @@ export default function Overview() {
             </div>
           </div>
 
-          <div style={{ marginTop: 24 }}>
+          <div className="ov-split" style={{ marginTop: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, marginBottom: 10 }}><span>Site used</span><span className="tnum" style={{ color: 'var(--n-4d)' }}>{Math.round(used)} kWh</span></div>
             <div className="sbar" role="img" aria-label={`Site load came ${pct(T.selfUsed, used)} from solar, ${pct(T.discharged, used)} from the battery, ${pct(T.import, used)} from the grid`}>
-              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(3) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.discharged} 1 0`, background: '#1FE88A', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(4) }} />
-              <span className="sseg hx-grow-x" style={{ flex: `${T.import} 1 0`, background: 'var(--n-c9)', transition: 'flex-grow .8s var(--hx-ease)', ...kStyle(5) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.selfUsed} 1 0`, background: 'var(--n-0a)', ...kStyle(3) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.discharged} 1 0`, background: '#1FE88A', ...kStyle(4) }} />
+              <span className="sseg hx-grow-x" style={{ flex: `${T.import} 1 0`, background: 'var(--n-c9)', ...kStyle(5) }} />
             </div>
             <div style={{ marginTop: 8 }}>
               {row('var(--n-0a)', 'From solar', T.selfUsed, used)}
@@ -721,9 +682,9 @@ export default function Overview() {
                 <th scope="col" style={{ width: '14%' }}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Action</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={tbody}>
               {rows.map((r, ri) => (
-                <tr key={r.id}>
+                <tr key={r.id} data-flip={r.id}>
                   <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}><div style={{ fontSize: 15, color: 'var(--n-0a)', fontWeight: 500 }}>{r.id}</div><div className="sub2">{r.where}</div></th>
                   <td><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span style={{ width: 52 }}>{r.now} kW</span><span className="trk"><span className="hx-grow-x" style={{ width: r.w, background: r.barColor, ...kStyle(ri) }} /></span></div></td>
                   <td>{r.bad && <Tip content={r.vsTip}><span className="chip cp">{r.vs}</span></Tip>}{r.ok && <Tip content={r.vsTip}><span style={{ color: 'var(--n-6b)' }}>{r.vs}</span></Tip>}</td>
@@ -756,6 +717,6 @@ export default function Overview() {
         </div>
         </>}
       </section>
-    </>
+    </div>
   )
 }

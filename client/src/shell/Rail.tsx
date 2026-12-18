@@ -32,7 +32,7 @@ export default function Rail() {
       <span ref={ind} className="hx-rail-ind" aria-hidden="true" />
       {RAIL.map((n) => (
         <Tip key={n.to} content={n.title} side="right" delay={150}>
-          <NavLink to={n.to} end={n.to === '/'} viewTransition aria-label={n.label} className={({ isActive }) => (isActive ? 'rl on' : 'rl')}>
+          <NavLink to={n.to} viewTransition aria-label={n.label} className={({ isActive }) => (isActive ? 'rl on' : 'rl')}>
             {n.icon}
             {dots[n.to] && <span className="hx-rail-dot" aria-hidden="true" />}
           </NavLink>

@@ -37,7 +37,7 @@ export default function Frame() {
   if (!user) {
     if (lastSignOut) return <Navigate to="/signed-out" replace />
     const here = pathname + search + hash
-    return <Navigate to={here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`} replace />
+    return <Navigate to={here === '/overview' ? '/login' : `/login?next=${encodeURIComponent(here)}`} replace />
   }
   return (
     <div className="hx-shell">

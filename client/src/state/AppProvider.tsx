@@ -16,11 +16,11 @@ const BASE_NOTICES: Omit<Notice, 'read' | 'open'>[] = [
 
 /** Earlier today, as the gateway logged it. */
 const SEED_LOG: LogEntry[] = [
-  { id: 'l-1', time: '13:36', source: 'Cold store', title: 'Compressor rack 1 started', body: 'Freezer room 1 rose to −20.8 °C after dock door 2 opened. Site load up 6.8 kW.', to: '/' },
+  { id: 'l-1', time: '13:36', source: 'Cold store', title: 'Compressor rack 1 started', body: 'Freezer room 1 rose to −20.8 °C after dock door 2 opened. Site load up 6.8 kW.', to: '/overview' },
   { id: 'l-2', time: '13:31', source: 'INV-C', title: 'S-07 and S-08 still below expected', body: 'Both Annex roof strings 20–24% under their neighbours in the same light. Soiling alert stays open.', to: '/strings?s=S-07' },
   { id: 'l-3', time: '13:24', source: 'Weather', title: 'Passing cloud cleared', body: 'Output dipped 27% for 1.8 min across all 12 strings, then recovered. Weather, not equipment.', to: '/production' },
   { id: 'l-4', time: '13:02', source: 'Battery', title: 'Charging at the 30 kW limit', body: 'Solar surplus above 30 kW now exports to the grid at $0.07/kWh.', to: '/storage' },
-  { id: 'l-5', time: '12:47', source: 'Cold store', title: 'Compressor rack 3 cycled off', body: 'Chill room back at set point (+2.0 °C). Site load down 5.9 kW.', to: '/' },
+  { id: 'l-5', time: '12:47', source: 'Cold store', title: 'Compressor rack 3 cycled off', body: 'Chill room back at set point (+2.0 °C). Site load down 5.9 kW.', to: '/overview' },
   { id: 'l-6', time: '12:15', source: 'Meter 0441-7762', title: 'Half-hourly reads sent to utility', body: '48 intervals for 11 Dec accepted by Coastline Power. No gaps.', to: '/billing' },
   { id: 'l-7', time: '11:52', source: 'Weather', title: 'Cloud dip ended', body: 'All 12 strings dropped together 10:05–11:50, so it was weather, not equipment. 28 kWh below forecast.', to: '/production' },
   { id: 'l-8', time: '09:20', source: 'Battery', title: 'Solar took over from the grid', body: 'Battery started charging from 20%. Grid import stopped after 9 h 20 min.', to: '/storage' },

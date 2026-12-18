@@ -1,0 +1,39 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Heliora is a single-page app with no backend, so it ships as a static site.
+services:
+  - type: web
+    runtime: static
+    name: heliora
+    rootDir: client
+    # --prod=false keeps the build tools (Vite, TypeScript) even under NODE_ENV=production.
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 24.12.0
+      # buildCommand does the install.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+    # Real files win; every other path is a client-side route.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # File names in /assets contain a content hash, so they never go stale.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()

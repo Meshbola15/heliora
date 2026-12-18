@@ -1,0 +1,76 @@
+/* The depot and its day. The sky sets --sky; ink flips when the sky goes dark. */
+.dh.card { position: relative; isolation: isolate; overflow: hidden; padding: 0; border: 0; border-radius: 28px; height: clamp(620px, 76vh, 860px); background: var(--sky); color: var(--ink); --ink: #0A0A0A; --ink-2: rgba(10, 10, 10, .64); --glass: rgba(255, 255, 255, .62); --rule: rgba(10, 10, 10, .16); transition: color .5s; }
+.dh.dh-night { --ink: #fff; --ink-2: rgba(255, 255, 255, .7); --glass: rgba(255, 255, 255, .1); --rule: rgba(255, 255, 255, .24); }
+.dh-canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s; touch-action: pan-y; }
+.dh-canvas[data-ready] { opacity: 1; }
+
+.dh-read { position: absolute; left: 36px; top: 32px; pointer-events: none; max-width: min(46%, 620px); }
+.dh-read button, .dh-read a { pointer-events: auto; }
+.dh-top { display: flex; align-items: center; gap: 14px; }
+.dh-top .ct { color: inherit; }
+.dh-status { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--glass); font-size: 13.5px; white-space: nowrap; }
+.dh-num { display: flex; align-items: baseline; margin: 14px 0 0 -6px; font-size: clamp(84px, 9.4vw, 176px); font-weight: 500; line-height: 1; }
+.dh-unit { font-size: .24em; font-weight: 400; margin-left: .28em; color: var(--ink-2); }
+.dh-share { font-size: 15.5px; color: var(--ink-2); margin-top: 8px; }
+.dh-alert { margin-top: 20px; }
+.dh-alert .dchip { background: var(--glass); color: inherit !important; }
+.dh-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.dh .btn1 { background: var(--ink); color: #fff; }
+.dh.dh-night .btn1 { color: #0A0A0A; }
+.dh .btn2 { background: var(--glass); border-color: transparent; color: inherit; }
+.dh .btn2:hover { background: var(--rule); }
+.dh button:focus-visible, .dh a:focus-visible { outline-color: var(--ink); }
+
+/* Labels pinned to things in the scene */
+.dh-tags { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.dh-tag { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; }
+.dh-tag > div { position: absolute; transform: translate(-50%, 14px); display: flex; flex-direction: column; gap: 1px; white-space: nowrap; animation: hx-fade .8s 2.2s both; }
+.dh-tag span { font-size: 13.5px; color: var(--ink-2); }
+.dh-tag b { font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+.dh-grid > div { transform: translate(-50%, calc(-100% - 10px)); }
+.dh-sun > div { transform: translate(-50%, -54px); }
+.dh-sun b { font-size: 15px; }
+.dh-string { z-index: 2; }
+.dh-string > div { transform: translate(-50%, calc(-100% - 34px)); padding: 10px 14px; border-radius: 14px; background: var(--n-ff); color: var(--n-0a); box-shadow: var(--hx-shadow); animation: dh-lift .34s var(--hx-ease) both; }
+.dh-string span { color: var(--n-6b); }
+@keyframes dh-lift { from { opacity: 0; translate: 0 10px; } }
+.dh-flows { display: none; }
+
+/* Timeline: the handle rides the day's output curve */
+.dh-time { position: absolute; left: 36px; right: 36px; bottom: 26px; display: flex; align-items: flex-end; gap: 28px; }
+.dh-play, .dh-back { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--glass); color: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; transition: background-color .2s, opacity .3s, transform .3s var(--hx-ease); }
+.dh-play { min-width: 144px; }
+.dh-play:hover, .dh-back:hover { background: var(--rule); }
+.dh-play:active, .dh-back:active { transform: scale(.96); }
+.dh-back.off { opacity: 0; transform: translateX(12px); pointer-events: none; }
+.dh-track { position: relative; flex: 1; min-width: 0; height: 86px; --h: 60px; }
+.dh-track svg { position: absolute; left: 0; top: 0; width: 100%; height: var(--h); overflow: visible; }
+.dh-area { fill: var(--ink); opacity: .06; }
+.dh-line { fill: none; stroke: var(--ink); stroke-opacity: .3; stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+.dh-line.done { stroke-opacity: 1; stroke-width: 2.2; stroke-dasharray: none; clip-path: inset(-10px calc(100% - var(--x)) -10px -10px); }
+.dh-knob { position: absolute; left: var(--x); top: calc(var(--h) * (1 - var(--y))); width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: #1FE88A; box-shadow: 0 0 0 3px var(--sky), 0 0 0 4.5px var(--ink); transition: scale .3s var(--hx-spring); pointer-events: none; }
+.dh-track:hover .dh-knob { scale: 1.16; }
+.dh-track:active .dh-knob { scale: 1.34; }
+.dh-track input:focus-visible { outline: none; }
+.dh-track:has(input:focus-visible) .dh-knob { scale: 1.34; box-shadow: 0 0 0 3px var(--sky), 0 0 0 6px var(--ink); }
+.dh-now { position: absolute; top: -6px; height: calc(var(--h) + 6px); width: 1.5px; margin-left: -.75px; background: var(--ink-2); }
+.dh-track input { position: absolute; left: -11px; width: calc(100% + 22px); top: -14px; height: 100px; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.dh-hours { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.dh-hours span { position: absolute; transform: translateX(-50%); }
+
+/* Smaller screens, or no WebGL: the figures move out of the scene into a row. */
+.dh-flat .dh-tags { display: none; }
+.dh-flat .dh-flows { display: flex; gap: 40px; position: absolute; right: 36px; top: 36px; margin: 0; }
+.dh-flows dt { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+.dh-flows dd { margin: 3px 0 0; font-size: 17px; font-weight: 500; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .dh.card { height: auto; display: flex; flex-direction: column; padding: 24px 22px 20px; border-radius: 24px; }
+  .dh-read { position: static; max-width: none; }
+  .dh-canvas { position: relative; inset: auto; order: 1; height: 340px; margin: 4px -22px 0; width: calc(100% + 44px); z-index: 0; }
+  .dh-tags { display: none; }
+  .dh-flows, .dh-flat .dh-flows { order: 2; position: static; display: flex; justify-content: space-between; gap: 12px; margin: 0 0 24px; }
+  .dh-time { order: 3; position: static; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  .dh-track { order: -1; flex: 1 1 100%; margin: 0 8px 4px; }
+  .dh-flat .dh-canvas { display: none; }
+  .dh-flat .dh-flows { margin-top: 28px; }
+}

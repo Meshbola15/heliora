@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react'
+import { INTRO_OUT } from '../ui/motion'
 import { ORG } from '../data/org'
+import { preloading } from './preload'
 
 const KEY = 'heliora:intro'
 
-/** Once per session: the mark pops in, the sun rises inside it, then the page fades up. */
+/**
+ * Once per session, after signing in: the mark pops in, the sun rises inside it,
+ * then it opens onto the page. Skipped when the preloader has just played.
+ */
 export default function Intro() {
   const [phase, setPhase] = useState<'in' | 'out' | 'done'>(() =>
-    sessionStorage.getItem(KEY) || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'in')
+    sessionStorage.getItem(KEY) || preloading() || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'in')
+  // Entrances on the page wait for this.
+  useEffect(() => { if (phase !== 'in' && !preloading()) window.dispatchEvent(new Event(INTRO_OUT)) }, [phase])
   useEffect(() => {
-    if (phase === 'done') return
     sessionStorage.setItem(KEY, '1')
+    if (phase === 'done') return
     const a = window.setTimeout(() => setPhase('out'), 1400)
-    const b = window.setTimeout(() => setPhase('done'), 2100)
+    const b = window.setTimeout(() => setPhase('done'), 2500)
     return () => { window.clearTimeout(a); window.clearTimeout(b) }
   }, [phase])
   if (phase === 'done') return null

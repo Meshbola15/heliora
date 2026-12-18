@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /** The design's own rail icons, kept exactly. */
 export const RAIL: { to: string; label: string; title: string; icon: ReactNode }[] = [
-  { to: '/', label: 'Overview', title: 'Overview', icon: (
+  { to: '/overview', label: 'Overview', title: 'Overview', icon: (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="7.5" cy="7.5" r="3.2" /><circle cx="16.5" cy="7.5" r="3.2" /><circle cx="7.5" cy="16.5" r="3.2" /><circle cx="16.5" cy="16.5" r="3.2" /></svg>
   ) },
   { to: '/production', label: 'Production', title: 'Production', icon: (
